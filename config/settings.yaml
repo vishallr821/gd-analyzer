@@ -1,0 +1,74 @@
+# ── GD Analyzer — Default Configuration ─────────────────────────
+# Values here serve as defaults. Environment variables and .env
+# entries ALWAYS take precedence over anything defined here.
+# Key names are case-insensitive; they map to Settings field names.
+
+# ─────────────────────────────────────────────────────────────────
+# AUDIO CAPTURE
+# ─────────────────────────────────────────────────────────────────
+# PCM sample rate in Hz. Must match what WebRTC VAD expects.
+sample_rate: 16000
+
+# Duration of each audio chunk sent to VAD (milliseconds).
+# Valid values: 10, 20, or 30.
+chunk_duration_ms: 30
+
+# VAD aggressiveness level (0 = least aggressive, 3 = most).
+# Higher values filter out more non-speech frames.
+vad_aggressiveness: 2
+
+# ─────────────────────────────────────────────────────────────────
+# DIARIZATION
+# ─────────────────────────────────────────────────────────────────
+# Seconds of audio accumulated before running speaker diarization.
+diarization_batch_seconds: 12
+
+# Overlap between consecutive audio buffers (0.0–1.0).
+# 10% overlap avoids cutting words at buffer boundaries.
+buffer_overlap_pct: 0.10
+
+# pyannote pipeline model name (HuggingFace ID).
+diarization_model_name: "pyannote/speaker-diarization-3.1"
+
+# Speaker count bounds used by the diarization pipeline.
+max_speakers: 6
+min_speakers: 2
+
+# ─────────────────────────────────────────────────────────────────
+# TRANSCRIPTION
+# ─────────────────────────────────────────────────────────────────
+# Faster-Whisper model size: tiny | base | small | medium | large-v2 | large-v3
+whisper_model_size: base
+
+# Two-letter language code for Whisper. Set to null for auto-detect.
+transcription_language: "en"
+
+# Utterances below this confidence are flagged with low_confidence=True.
+confidence_threshold: 0.6
+
+# ─────────────────────────────────────────────────────────────────
+# LLM ANALYSIS
+# ─────────────────────────────────────────────────────────────────
+# Provider: openai | grok | local
+llm_provider: openai
+
+# Model name sent in the API request.
+llm_model_name: "gpt-4o-mini"
+
+# Approximate word count per batch sent to the LLM.
+llm_batch_word_count: 300
+
+# Sampling temperature (lower = more deterministic).
+llm_temperature: 0.3
+
+# Maximum retry attempts on rate-limit or transient API errors.
+llm_max_retries: 3
+
+# ─────────────────────────────────────────────────────────────────
+# UI
+# ─────────────────────────────────────────────────────────────────
+# How often the Streamlit app polls for new data (seconds).
+poll_interval_seconds: 1.5
+
+# Pixel height of the scrollable transcript container.
+transcript_scroll_height_px: 400

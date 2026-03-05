@@ -1,0 +1,26 @@
+{
+  "mock_llm_response": [
+    {
+      "speaker_id": "SPEAKER_00",
+      "communication_score": 8.5,
+      "leadership_score": 7.0,
+      "reasoning_score": 8.0,
+      "teamwork_score": 7.5,
+      "overall_score": 7.8,
+      "strengths": ["Clear articulation", "Logical flow"],
+      "areas_for_improvement": ["Could invite others to speak more"],
+      "summary": "Strong communicator with good analytical skills."
+    },
+    {
+      "speaker_id": "SPEAKER_01",
+      "communication_score": 7.0,
+      "leadership_score": 6.5,
+      "reasoning_score": 7.0,
+      "teamwork_score": 8.5,
+      "overall_score": 7.3,
+      "strengths": ["Good team player", "Active listener"],
+      "areas_for_improvement": ["Needs to speak up more"],
+      "summary": "Collaborative but could show more initiative."
+    }
+  ]
+}

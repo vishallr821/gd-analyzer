@@ -1,0 +1,21 @@
+[project]
+name = "gd-analyzer"
+version = "0.1.0"
+description = "Group Discussion Analyzer — real-time audio capture, diarization, transcription, and LLM-powered evaluation."
+requires-python = ">=3.10"
+readme = "README.md"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["core", "analysis", "models", "ui", "utils"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

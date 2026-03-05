@@ -1,0 +1,53 @@
+{
+  "session_id": "5d05ce70-09b9-42a8-912a-0152829a94d1",
+  "topic": "LLM Trigger Test",
+  "duration_seconds": 0.05,
+  "total_words": 0,
+  "total_utterances": 0,
+  "interruption_count": 0,
+  "speaker_stats": {
+    "SPEAKER_00": {
+      "speaker_id": "SPEAKER_00",
+      "total_words": 15,
+      "total_duration_seconds": 3.0,
+      "interruption_count": 0,
+      "turn_count": 1,
+      "latest_scorecard": {
+        "speaker_id": "SPEAKER_00",
+        "display_name": "Speaker_A",
+        "behavioral_tags": [],
+        "scores": {
+          "communication_clarity": 7.0,
+          "logical_reasoning": 7.0,
+          "leadership_collaboration": 7.0,
+          "overall": 7.0
+        },
+        "feedback": "Good performance.",
+        "interruption_count": 0,
+        "word_count": 50
+      }
+    }
+  },
+  "final_scorecard": {
+    "speakers": [
+      {
+        "speaker_id": "SPEAKER_00",
+        "display_name": "Speaker_A",
+        "behavioral_tags": [],
+        "scores": {
+          "communication_clarity": 7.0,
+          "logical_reasoning": 7.0,
+          "leadership_collaboration": 7.0,
+          "overall": 7.0
+        },
+        "feedback": "Good performance.",
+        "interruption_count": 0,
+        "word_count": 50
+      }
+    ],
+    "session_summary": "Decent discussion.",
+    "dominant_speaker_id": "SPEAKER_00",
+    "topic_coherence_score": 7.0
+  },
+  "full_transcript": []
+}

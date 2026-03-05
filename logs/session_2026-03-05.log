@@ -1,0 +1,92 @@
+{"timestamp": "2026-03-05T15:42:44.088860", "level": "INFO", "module": "core.orchestrator", "message": "Session 144dbd41-6c36-451e-8798-b3dd64b13527 started \u2014 topic='Smoke Test'"}
+{"timestamp": "2026-03-05T15:42:44.089169", "level": "INFO", "module": "analysis.prompt_builder", "message": "Loaded system prompt from C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\config\\prompts\\system_hr.txt"}
+{"timestamp": "2026-03-05T15:42:44.089507", "level": "INFO", "module": "analysis.prompt_builder", "message": "Loaded batch template from C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\config\\prompts\\analysis_batch.txt"}
+{"timestamp": "2026-03-05T15:42:44.097535", "level": "INFO", "module": "analysis.prompt_builder", "message": "Built batch prompt #1 \u2014 2 utterances, 0.0s elapsed"}
+{"timestamp": "2026-03-05T15:42:44.097822", "level": "INFO", "module": "core.orchestrator", "message": "LLM batch #1 processed successfully"}
+{"timestamp": "2026-03-05T15:42:45.089501", "level": "INFO", "module": "core.orchestrator", "message": "Stopping session\u2026"}
+{"timestamp": "2026-03-05T15:42:45.090016", "level": "INFO", "module": "core.orchestrator", "message": "Diarization thread exiting"}
+{"timestamp": "2026-03-05T15:42:45.090173", "level": "INFO", "module": "analysis.prompt_builder", "message": "Built batch prompt #2 \u2014 1 utterances, 1.0s elapsed"}
+{"timestamp": "2026-03-05T15:42:45.090577", "level": "INFO", "module": "core.orchestrator", "message": "LLM batch #2 processed successfully"}
+{"timestamp": "2026-03-05T15:42:45.090652", "level": "INFO", "module": "core.orchestrator", "message": "Analysis thread exiting"}
+{"timestamp": "2026-03-05T15:42:45.094966", "level": "INFO", "module": "core.orchestrator", "message": "Audio thread exiting"}
+{"timestamp": "2026-03-05T15:42:45.095249", "level": "INFO", "module": "core.orchestrator", "message": "Session stopped \u2014 3 utterances captured"}
+{"timestamp": "2026-03-05T15:42:45.096181", "level": "INFO", "module": "core.orchestrator", "message": "Report saved to C:\\Users\\visha\\AppData\\Local\\Temp\\pytest-of-visha\\pytest-0\\test_smoke_end_to_end0\\gd_report_144dbd41-6c36-451e-8798-b3dd64b13527.json"}
+{"timestamp": "2026-03-05T15:42:54.526830", "level": "INFO", "module": "core.aligner", "message": "Aligned 1 transcript segments \u2192 1 utterances (0 interruptions)"}
+{"timestamp": "2026-03-05T15:42:54.528923", "level": "INFO", "module": "core.aligner", "message": "Aligned 2 transcript segments \u2192 2 utterances (0 interruptions)"}
+{"timestamp": "2026-03-05T15:42:54.530220", "level": "INFO", "module": "core.aligner", "message": "Aligned 1 transcript segments \u2192 1 utterances (0 interruptions)"}
+{"timestamp": "2026-03-05T15:42:54.531343", "level": "INFO", "module": "core.aligner", "message": "Aligned 2 transcript segments \u2192 2 utterances (2 interruptions)"}
+{"timestamp": "2026-03-05T15:42:54.532418", "level": "INFO", "module": "core.aligner", "message": "Aligned 2 transcript segments \u2192 2 utterances (2 interruptions)"}
+{"timestamp": "2026-03-05T15:42:54.533444", "level": "INFO", "module": "core.aligner", "message": "Aligned 2 transcript segments \u2192 2 utterances (0 interruptions)"}
+{"timestamp": "2026-03-05T15:42:54.534396", "level": "INFO", "module": "core.aligner", "message": "Aligned 2 transcript segments \u2192 2 utterances (0 interruptions)"}
+{"timestamp": "2026-03-05T15:42:54.535372", "level": "INFO", "module": "core.aligner", "message": "Aligned 1 transcript segments \u2192 1 utterances (0 interruptions)"}
+{"timestamp": "2026-03-05T15:42:54.536652", "level": "INFO", "module": "core.aligner", "message": "Aligned 1 transcript segments \u2192 1 utterances (0 interruptions)"}
+{"timestamp": "2026-03-05T15:42:54.537599", "level": "INFO", "module": "core.aligner", "message": "Aligned 0 transcript segments \u2192 0 utterances (0 interruptions)"}
+{"timestamp": "2026-03-05T15:42:54.542432", "level": "INFO", "module": "core.orchestrator", "message": "Session 9ab59aed-7fe5-4212-acfa-627a4bafdeea started \u2014 topic='Test Topic'"}
+{"timestamp": "2026-03-05T15:42:54.542647", "level": "INFO", "module": "core.orchestrator", "message": "Stopping session\u2026"}
+{"timestamp": "2026-03-05T15:42:54.542914", "level": "INFO", "module": "core.orchestrator", "message": "Diarization thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.543017", "level": "INFO", "module": "core.orchestrator", "message": "Analysis thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.592519", "level": "INFO", "module": "core.orchestrator", "message": "Audio thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.593696", "level": "INFO", "module": "core.orchestrator", "message": "Session stopped \u2014 0 utterances captured"}
+{"timestamp": "2026-03-05T15:42:54.596044", "level": "INFO", "module": "core.orchestrator", "message": "Report saved to C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\reports\\gd_report_9ab59aed-7fe5-4212-acfa-627a4bafdeea.json"}
+{"timestamp": "2026-03-05T15:42:54.617486", "level": "INFO", "module": "core.orchestrator", "message": "Session 767b6a90-2344-4dfc-8d2a-8ec9538792e9 started \u2014 topic='Test Topic'"}
+{"timestamp": "2026-03-05T15:42:54.617812", "level": "INFO", "module": "core.orchestrator", "message": "Stopping session\u2026"}
+{"timestamp": "2026-03-05T15:42:54.618225", "level": "INFO", "module": "core.orchestrator", "message": "Analysis thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.618445", "level": "INFO", "module": "core.orchestrator", "message": "Diarization thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.666765", "level": "INFO", "module": "core.orchestrator", "message": "Audio thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.667295", "level": "INFO", "module": "core.orchestrator", "message": "Session stopped \u2014 0 utterances captured"}
+{"timestamp": "2026-03-05T15:42:54.668380", "level": "INFO", "module": "core.orchestrator", "message": "Report saved to C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\reports\\gd_report_767b6a90-2344-4dfc-8d2a-8ec9538792e9.json"}
+{"timestamp": "2026-03-05T15:42:54.674471", "level": "INFO", "module": "core.orchestrator", "message": "Session 6a1921bf-05d7-44dd-a235-2bf0dd9e4b44 started \u2014 topic='Deep Copy Test'"}
+{"timestamp": "2026-03-05T15:42:54.674744", "level": "INFO", "module": "core.orchestrator", "message": "Stopping session\u2026"}
+{"timestamp": "2026-03-05T15:42:54.675038", "level": "INFO", "module": "core.orchestrator", "message": "Diarization thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.675135", "level": "INFO", "module": "core.orchestrator", "message": "Analysis thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.724495", "level": "INFO", "module": "core.orchestrator", "message": "Audio thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.724983", "level": "INFO", "module": "core.orchestrator", "message": "Session stopped \u2014 0 utterances captured"}
+{"timestamp": "2026-03-05T15:42:54.740553", "level": "INFO", "module": "core.orchestrator", "message": "Report saved to C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\reports\\gd_report_6a1921bf-05d7-44dd-a235-2bf0dd9e4b44.json"}
+{"timestamp": "2026-03-05T15:42:54.752126", "level": "INFO", "module": "core.orchestrator", "message": "Session 5d05ce70-09b9-42a8-912a-0152829a94d1 started \u2014 topic='LLM Trigger Test'"}
+{"timestamp": "2026-03-05T15:42:54.752667", "level": "INFO", "module": "core.orchestrator", "message": "LLM batch #1 processed successfully"}
+{"timestamp": "2026-03-05T15:42:54.752816", "level": "INFO", "module": "core.orchestrator", "message": "Stopping session\u2026"}
+{"timestamp": "2026-03-05T15:42:54.753165", "level": "INFO", "module": "core.orchestrator", "message": "Analysis thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.753381", "level": "INFO", "module": "core.orchestrator", "message": "Diarization thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.801463", "level": "INFO", "module": "core.orchestrator", "message": "Audio thread exiting"}
+{"timestamp": "2026-03-05T15:42:54.802193", "level": "INFO", "module": "core.orchestrator", "message": "Session stopped \u2014 0 utterances captured"}
+{"timestamp": "2026-03-05T15:42:54.804158", "level": "INFO", "module": "core.orchestrator", "message": "Report saved to C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\reports\\gd_report_5d05ce70-09b9-42a8-912a-0152829a94d1.json"}
+{"timestamp": "2026-03-05T15:42:54.813739", "level": "INFO", "module": "core.orchestrator", "message": "Session 81a8bd11-9928-4fd8-a9ed-1425362454a4 started \u2014 topic='Error Test'"}
+{"timestamp": "2026-03-05T15:42:54.814606", "level": "ERROR", "module": "core.orchestrator", "message": "Diarization failed on buffer (10 frames) \u2014 skipping: Simulated diarization failure"}
+{"timestamp": "2026-03-05T15:42:55.815854", "level": "INFO", "module": "core.orchestrator", "message": "Stopping session\u2026"}
+{"timestamp": "2026-03-05T15:42:55.816975", "level": "INFO", "module": "core.orchestrator", "message": "Diarization thread exiting"}
+{"timestamp": "2026-03-05T15:42:55.817363", "level": "INFO", "module": "core.orchestrator", "message": "Analysis thread exiting"}
+{"timestamp": "2026-03-05T15:42:55.824262", "level": "INFO", "module": "core.orchestrator", "message": "Audio thread exiting"}
+{"timestamp": "2026-03-05T15:42:55.825248", "level": "INFO", "module": "core.orchestrator", "message": "Session stopped \u2014 0 utterances captured"}
+{"timestamp": "2026-03-05T15:42:55.827447", "level": "INFO", "module": "core.orchestrator", "message": "Report saved to C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\reports\\gd_report_81a8bd11-9928-4fd8-a9ed-1425362454a4.json"}
+{"timestamp": "2026-03-05T15:42:55.838202", "level": "INFO", "module": "core.orchestrator", "message": "Session f9538ec9-d1d4-4f24-a11d-73a1095c4e6e started \u2014 topic='LLM Fail Test'"}
+{"timestamp": "2026-03-05T15:42:55.838618", "level": "ERROR", "module": "core.orchestrator", "message": "LLM batch #1 failed (LLM API down) \u2014 keeping word_buffer for retry"}
+{"timestamp": "2026-03-05T15:42:55.838760", "level": "INFO", "module": "core.orchestrator", "message": "Stopping session\u2026"}
+{"timestamp": "2026-03-05T15:42:55.839211", "level": "INFO", "module": "core.orchestrator", "message": "Diarization thread exiting"}
+{"timestamp": "2026-03-05T15:42:55.839535", "level": "ERROR", "module": "core.orchestrator", "message": "LLM batch #1 failed (LLM API down) \u2014 keeping word_buffer for retry"}
+{"timestamp": "2026-03-05T15:42:55.840010", "level": "INFO", "module": "core.orchestrator", "message": "Analysis thread exiting"}
+{"timestamp": "2026-03-05T15:42:55.887537", "level": "INFO", "module": "core.orchestrator", "message": "Audio thread exiting"}
+{"timestamp": "2026-03-05T15:42:55.888590", "level": "INFO", "module": "core.orchestrator", "message": "Session stopped \u2014 0 utterances captured"}
+{"timestamp": "2026-03-05T15:42:55.890669", "level": "INFO", "module": "core.orchestrator", "message": "Report saved to C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\reports\\gd_report_f9538ec9-d1d4-4f24-a11d-73a1095c4e6e.json"}
+{"timestamp": "2026-03-05T15:42:55.901584", "level": "INFO", "module": "core.orchestrator", "message": "Session 4ef57610-55aa-47dd-8016-8497bea869b9 started \u2014 topic='Poll Test'"}
+{"timestamp": "2026-03-05T15:42:55.902091", "level": "INFO", "module": "core.orchestrator", "message": "Stopping session\u2026"}
+{"timestamp": "2026-03-05T15:42:55.902657", "level": "INFO", "module": "core.orchestrator", "message": "Diarization thread exiting"}
+{"timestamp": "2026-03-05T15:42:55.903054", "level": "INFO", "module": "core.orchestrator", "message": "Analysis thread exiting"}
+{"timestamp": "2026-03-05T15:42:55.950783", "level": "INFO", "module": "core.orchestrator", "message": "Audio thread exiting"}
+{"timestamp": "2026-03-05T15:42:55.951847", "level": "INFO", "module": "core.orchestrator", "message": "Session stopped \u2014 3 utterances captured"}
+{"timestamp": "2026-03-05T15:42:55.953980", "level": "INFO", "module": "core.orchestrator", "message": "Report saved to C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\reports\\gd_report_4ef57610-55aa-47dd-8016-8497bea869b9.json"}
+{"timestamp": "2026-03-05T15:42:55.967167", "level": "ERROR", "module": "analysis.scorer", "message": "JSON decode error: Expecting value: line 1 column 1 (char 0)\nRaw response:\nThis is not JSON at all { broken"}
+{"timestamp": "2026-03-05T15:42:55.974007", "level": "ERROR", "module": "analysis.scorer", "message": "Pydantic validation error: 1 validation error for ScorecardBatch\nspeakers.0.scores.communication_clarity\n  Input should be greater than or equal to 1 [type=greater_than_equal, input_value=0.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.12/v/greater_than_equal\nParsed JSON:\n{\"speakers\": [{\"speaker_id\": \"SPEAKER_00\", \"display_name\": \"Speaker_A\", \"behavioral_tags\": [\"INITIATOR\", \"FACILITATOR\"], \"scores\": {\"communication_clarity\": 0.5, \"logical_reasoning\": 7.5, \"leadership_collaboration\": 8.5, \"overall\": 8.0}, \"feedback\": \"Strong communicator with clear articulation.\", \"interruption_count\": 2, \"word_count\": 150}, {\"speaker_id\": \"SPEAKER_01\", \"display_name\": \"Speaker_B\", \"behavioral_tags\": [\"PASSIVE\"], \"scores\": {\"communication_clarity\": 5.0, \"logical_reasoning\": 6.0, \"leadership_collaboration\": 4.0, \"overall\": 5.0}, \"feedback\": \"Needs to contribute more actively to the discussion.\", \"interruption_count\": 0, \"word_count\": 50}], \"session_summary\": \"A productive discussion with clear leadership from Speaker_A.\", \"dominant_speaker_id\": \"SPEAKER_00\", \"topic_coherence_score\": 7.5}"}
+{"timestamp": "2026-03-05T15:42:55.978028", "level": "ERROR", "module": "analysis.scorer", "message": "JSON decode error: Expecting value: line 1 column 1 (char 0)\nRaw response:\n"}
+{"timestamp": "2026-03-05T15:42:56.019060", "level": "INFO", "module": "core.orchestrator", "message": "Session 776bd114-bab8-4617-8885-7144825a9961 started \u2014 topic='Smoke Test'"}
+{"timestamp": "2026-03-05T15:42:56.019525", "level": "INFO", "module": "analysis.prompt_builder", "message": "Loaded system prompt from C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\config\\prompts\\system_hr.txt"}
+{"timestamp": "2026-03-05T15:42:56.019917", "level": "INFO", "module": "analysis.prompt_builder", "message": "Loaded batch template from C:\\Vishal-Project\\Claude-GD\\gd_analyzer\\config\\prompts\\analysis_batch.txt"}
+{"timestamp": "2026-03-05T15:42:56.020072", "level": "INFO", "module": "analysis.prompt_builder", "message": "Built batch prompt #1 \u2014 2 utterances, 0.0s elapsed"}
+{"timestamp": "2026-03-05T15:42:56.020308", "level": "INFO", "module": "core.orchestrator", "message": "LLM batch #1 processed successfully"}
+{"timestamp": "2026-03-05T15:42:57.020189", "level": "INFO", "module": "core.orchestrator", "message": "Stopping session\u2026"}
+{"timestamp": "2026-03-05T15:42:57.021368", "level": "INFO", "module": "core.orchestrator", "message": "Diarization thread exiting"}
+{"timestamp": "2026-03-05T15:42:57.022145", "level": "INFO", "module": "analysis.prompt_builder", "message": "Built batch prompt #2 \u2014 1 utterances, 1.0s elapsed"}
+{"timestamp": "2026-03-05T15:42:57.022624", "level": "INFO", "module": "core.orchestrator", "message": "LLM batch #2 processed successfully"}
+{"timestamp": "2026-03-05T15:42:57.022804", "level": "INFO", "module": "core.orchestrator", "message": "Analysis thread exiting"}
+{"timestamp": "2026-03-05T15:42:57.026510", "level": "INFO", "module": "core.orchestrator", "message": "Audio thread exiting"}
+{"timestamp": "2026-03-05T15:42:57.027370", "level": "INFO", "module": "core.orchestrator", "message": "Session stopped \u2014 3 utterances captured"}
+{"timestamp": "2026-03-05T15:42:57.029450", "level": "INFO", "module": "core.orchestrator", "message": "Report saved to C:\\Users\\visha\\AppData\\Local\\Temp\\pytest-of-visha\\pytest-1\\test_smoke_end_to_end0\\gd_report_776bd114-bab8-4617-8885-7144825a9961.json"}

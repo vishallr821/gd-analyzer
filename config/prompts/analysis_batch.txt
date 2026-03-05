@@ -1,0 +1,19 @@
+GROUP DISCUSSION ANALYSIS — BATCH {batch_number}
+
+TOPIC: {topic}
+
+ELAPSED TIME: {elapsed_seconds} seconds
+
+--- TRANSCRIPT ---
+{transcript_block}
+--- END TRANSCRIPT ---
+
+PREVIOUS SCORES (from prior batches — use these to refine and update cumulatively):
+{previous_scores_json}
+
+INSTRUCTIONS:
+1. Analyze the transcript batch above.
+2. If previous scores are provided, update them by incorporating the new evidence from this batch. Scores should evolve as more data is seen — they are cumulative, not reset per batch.
+3. If previous scores are empty ({{}}), this is the first batch. Score based solely on the transcript above.
+4. Count words and interruptions for this batch and ADD them to any previous counts.
+5. Respond with ONLY the JSON object as defined in the system prompt schema. No additional text.
