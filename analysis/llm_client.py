@@ -11,7 +11,7 @@ from utils.logger import get_logger
 logger = get_logger(__name__)
 
 # ── Retry configuration ─────────────────────────────────────────────────────
-_MAX_RETRIES = 3
+_MAX_RETRIES = 5
 _BASE_BACKOFF_S = 1.0  # Exponential backoff base: 1s, 2s, 4s
 _DEFAULT_TEMPERATURE = 0.3
 _DEFAULT_MAX_TOKENS = 1500
@@ -19,12 +19,12 @@ _DEFAULT_MAX_TOKENS = 1500
 # ── Provider base URLs ──────────────────────────────────────────────────────
 _PROVIDER_BASE_URLS: dict[LLMProvider, str | None] = {
     LLMProvider.OPENAI: None,  # Uses default OpenAI endpoint
-    LLMProvider.GROK: "https://api.x.ai/v1",
+    LLMProvider.GROK: "https://api.groq.com/openai/v1", # Changed to Groq's endpoint
 }
 
 _PROVIDER_DEFAULT_MODELS: dict[LLMProvider, str] = {
     LLMProvider.OPENAI: "gpt-4o-mini",
-    LLMProvider.GROK: "grok-3-mini",
+    LLMProvider.GROK: "llama-3.3-70b-versatile", # Groq's best-performing free model
 }
 
 

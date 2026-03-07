@@ -1,4 +1,4 @@
-"""Pyannote speaker diarization wrapper."""
+"""Pyannote speaker diarization wrapper — UPDATED VERSION."""
 
 from __future__ import annotations
 
@@ -13,33 +13,15 @@ from utils.logger import get_logger
 
 logger = get_logger(__name__)
 
-
 @dataclasses.dataclass(frozen=True, slots=True)
 class DiarizationSegment:
-    """A single diarization segment indicating who spoke and when.
-
-    Attributes:
-        start: Segment start time in seconds.
-        end: Segment end time in seconds.
-        speaker_id: Identified speaker label (e.g. ``SPEAKER_00``).
-    """
-
+    """A single diarization segment indicating who spoke and when."""
     start: float
     end: float
     speaker_id: str
 
-
 class SpeakerDiarizer:
-    """Wraps ``pyannote.audio`` for speaker diarization.
-
-    The heavy ``Pipeline`` object is cached as a **class-level singleton** so
-    multiple ``SpeakerDiarizer`` instances (or successive calls to
-    :meth:`load_model`) do not trigger redundant downloads / GPU transfers.
-
-    Args:
-        settings: Application settings providing ``HF_TOKEN`` and
-            ``DIARIZATION_BATCH_SECONDS``.
-    """
+    """Wraps ``pyannote.audio`` for speaker diarization."""
 
     _pipeline: ClassVar[Any | None] = None
     _pipeline_device: ClassVar[str | None] = None
@@ -48,32 +30,40 @@ class SpeakerDiarizer:
         self._hf_token: str = settings.HF_TOKEN
         self._batch_seconds: int = settings.DIARIZATION_BATCH_SECONDS
 
-    # ── Public API ───────────────────────────────────────────────────────
-
     def load_model(self) -> None:
-        """Load the pyannote speaker-diarization pipeline (singleton).
-
-        Uses CUDA when available; falls back to CPU with a warning.
-        Subsequent calls are no-ops if the pipeline is already loaded.
-        """
+        """Load the pyannote speaker-diarization pipeline (singleton)."""
+        logger.info("CORE_DIARIZATION_LOAD_MODEL_V3_START")
+        
         if SpeakerDiarizer._pipeline is not None:
             logger.info("Diarization pipeline already loaded — skipping")
             return
 
         import torch
-        from pyannote.audio import Pipeline  # Lazy import — heavy dependency
+        from pyannote.audio import Pipeline
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
         if device == "cpu":
-            logger.warning(
-                "CUDA unavailable — diarization will run on CPU (significantly slower)"
-            )
+            logger.warning("CUDA unavailable — diarization will run on CPU (significantly slower)")
 
         logger.info("Loading pyannote/speaker-diarization-3.1 on %s …", device)
-        pipeline = Pipeline.from_pretrained(
-            "pyannote/speaker-diarization-3.1",
-            use_auth_token=self._hf_token,
-        )
+        
+        # Using 'token' argument for pyannote.audio 3.1+
+        # We also try a fallback in case of version mismatch
+        try:
+            pipeline = Pipeline.from_pretrained(
+                "pyannote/speaker-diarization-3.1",
+                token=self._hf_token,
+            )
+        except TypeError as e:
+            if "unexpected keyword argument 'token'" in str(e):
+                logger.info("Falling back to legacy 'use_auth_token' argument")
+                pipeline = Pipeline.from_pretrained(
+                    "pyannote/speaker-diarization-3.1",
+                    use_auth_token=self._hf_token,
+                )
+            else:
+                raise
+
         pipeline.to(torch.device(device))
 
         SpeakerDiarizer._pipeline = pipeline
@@ -85,33 +75,15 @@ class SpeakerDiarizer:
         audio: npt.NDArray[np.float32],
         sample_rate: int,
     ) -> list[DiarizationSegment]:
-        """Run speaker diarization on an audio array.
-
-        Args:
-            audio: 1-D mono audio samples (float32).
-            sample_rate: Sample rate in Hz (typically 16000).
-
-        Returns:
-            List of :class:`DiarizationSegment` instances sorted by start time.
-
-        Raises:
-            RuntimeError: If :meth:`load_model` has not been called.
-        """
+        """Run speaker diarization on an audio array."""
         if SpeakerDiarizer._pipeline is None:
-            raise RuntimeError(
-                "Diarization pipeline not loaded — call load_model() first"
-            )
+            raise RuntimeError("Diarization pipeline not loaded — call load_model() first")
 
         import torch
 
-        # pyannote expects a dict with "waveform" (1, T) tensor and "sample_rate"
         waveform = torch.from_numpy(audio).unsqueeze(0).float()
         input_data = {"waveform": waveform, "sample_rate": sample_rate}
 
-        logger.info(
-            "Running diarization on %.1f s of audio",
-            len(audio) / sample_rate,
-        )
         diarization = SpeakerDiarizer._pipeline(input_data)
 
         segments: list[DiarizationSegment] = []
@@ -125,5 +97,4 @@ class SpeakerDiarizer:
             )
 
         segments.sort(key=lambda s: s.start)
-        logger.info("Diarization produced %d segments", len(segments))
         return segments
