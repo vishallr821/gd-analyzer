@@ -15,13 +15,13 @@ chunk_duration_ms: 30
 
 # VAD aggressiveness level (0 = least aggressive, 3 = most).
 # Higher values filter out more non-speech frames.
-vad_aggressiveness: 2
+vad_aggressiveness: 1
 
 # ─────────────────────────────────────────────────────────────────
 # DIARIZATION
 # ─────────────────────────────────────────────────────────────────
 # Seconds of audio accumulated before running speaker diarization.
-diarization_batch_seconds: 12
+diarization_batch_seconds: 8
 
 # Overlap between consecutive audio buffers (0.0–1.0).
 # 10% overlap avoids cutting words at buffer boundaries.
@@ -32,7 +32,7 @@ diarization_model_name: "pyannote/speaker-diarization-3.1"
 
 # Speaker count bounds used by the diarization pipeline.
 max_speakers: 6
-min_speakers: 2
+min_speakers: 1
 
 # ─────────────────────────────────────────────────────────────────
 # TRANSCRIPTION
@@ -56,7 +56,7 @@ llm_provider: openai
 llm_model_name: "gpt-4o-mini"
 
 # Approximate word count per batch sent to the LLM.
-llm_batch_word_count: 300
+llm_batch_word_count: 50
 
 # Sampling temperature (lower = more deterministic).
 llm_temperature: 0.3

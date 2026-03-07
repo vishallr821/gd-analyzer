@@ -131,8 +131,10 @@ class SessionOrchestrator:
             raise RuntimeError(
                 "Failed to load pyannote diarization model. "
                 "Ensure HF_TOKEN is set correctly in .env and you have "
-                "accepted the model license at "
-                "https://huggingface.co/pyannote/speaker-diarization-3.1"
+                "accepted BOTH model licenses AND the community one at:\n"
+                "1. https://huggingface.co/pyannote/speaker-diarization-3.1\n"
+                "2. https://huggingface.co/pyannote/segmentation-3.0\n"
+                "3. https://huggingface.co/pyannote/speaker-diarization-community-1"
             ) from exc
 
         try:

@@ -1,0 +1,265 @@
+{
+  "session_id": "37c425ea-74ca-434d-8246-6f9ac3c216e5",
+  "topic": "Should AI replace human teachers?",
+  "duration_seconds": 162.11,
+  "total_words": 289,
+  "total_utterances": 28,
+  "interruption_count": 4,
+  "speaker_stats": {
+    "SPEAKER_00": {
+      "speaker_id": "SPEAKER_00",
+      "total_words": 274,
+      "total_duration_seconds": 112.08,
+      "interruption_count": 2,
+      "turn_count": 26,
+      "latest_scorecard": {
+        "speaker_id": "SPEAKER_00",
+        "display_name": "Speaker_A",
+        "behavioral_tags": [
+          "INITIATOR"
+        ],
+        "scores": {
+          "communication_clarity": 2.0,
+          "logical_reasoning": 1.5,
+          "leadership_collaboration": 1.0,
+          "overall": 1.5
+        },
+        "feedback": "Speaker_A needs to improve communication clarity and focus on the topic to contribute effectively.",
+        "interruption_count": 0,
+        "word_count": 156
+      }
+    },
+    "SPEAKER_01": {
+      "speaker_id": "SPEAKER_01",
+      "total_words": 15,
+      "total_duration_seconds": 6.0,
+      "interruption_count": 2,
+      "turn_count": 2,
+      "latest_scorecard": {
+        "speaker_id": "SPEAKER_01",
+        "display_name": "Speaker_B",
+        "behavioral_tags": [
+          "PASSIVE"
+        ],
+        "scores": {
+          "communication_clarity": 1.0,
+          "logical_reasoning": 1.0,
+          "leadership_collaboration": 1.0,
+          "overall": 1.0
+        },
+        "feedback": "Speaker_B should engage more in the discussion and provide meaningful contributions.",
+        "interruption_count": 0,
+        "word_count": 7
+      }
+    }
+  },
+  "final_scorecard": {
+    "speakers": [
+      {
+        "speaker_id": "SPEAKER_00",
+        "display_name": "Speaker_A",
+        "behavioral_tags": [
+          "INITIATOR"
+        ],
+        "scores": {
+          "communication_clarity": 2.0,
+          "logical_reasoning": 1.5,
+          "leadership_collaboration": 1.0,
+          "overall": 1.5
+        },
+        "feedback": "Speaker_A needs to improve communication clarity and focus on the topic to contribute effectively.",
+        "interruption_count": 0,
+        "word_count": 156
+      },
+      {
+        "speaker_id": "SPEAKER_01",
+        "display_name": "Speaker_B",
+        "behavioral_tags": [
+          "PASSIVE"
+        ],
+        "scores": {
+          "communication_clarity": 1.0,
+          "logical_reasoning": 1.0,
+          "leadership_collaboration": 1.0,
+          "overall": 1.0
+        },
+        "feedback": "Speaker_B should engage more in the discussion and provide meaningful contributions.",
+        "interruption_count": 0,
+        "word_count": 7
+      }
+    ],
+    "session_summary": "The discussion lacked focus and clarity, with Speaker_A dominating the conversation but struggling to convey coherent thoughts. Speaker_B made minimal contributions.",
+    "dominant_speaker_id": "SPEAKER_00",
+    "topic_coherence_score": 2.0
+  },
+  "full_transcript": [
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 0.0,
+      "end": 3.0,
+      "text": "A problem? Please, I am connected to the solution."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 3.0,
+      "end": 5.0,
+      "text": "You will be giving it within seconds of our connected solution."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 5.0,
+      "end": 8.0,
+      "text": "So, I say artificial intelligence is very hard for students"
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 8.0,
+      "end": 10.0,
+      "text": "by meaning the complex problem."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 10.0,
+      "end": 12.0,
+      "text": "Yeah, it's me, you're absolutely right."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 0.0,
+      "end": 8.0,
+      "text": "It hurts me, you absolutely right, and I can reduce the task performed by humans and"
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 8.0,
+      "end": 13.0,
+      "text": "we can perform the task more efficiently, but the one of the cons of the..."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 0.0,
+      "end": 7.0,
+      "text": "the concept is that it can replace the jobs, so due to that the people that use the jobs."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 7.0,
+      "end": 11.76,
+      "text": "That is a great feature guide, because are you thinking that artificial intelligence"
+    },
+    {
+      "speaker_id": "SPEAKER_01",
+      "start": 0.0,
+      "end": 2.0,
+      "text": "We have created a new place among human resources."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 2.0,
+      "end": 6.0,
+      "text": "It's not because we are creative social"
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 6.0,
+      "end": 9.0,
+      "text": "organizations and not be created by"
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 9.0,
+      "end": 10.0,
+      "text": "organization leaders."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 10.0,
+      "end": 12.0,
+      "text": "We have created a new position."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 0.0,
+      "end": 11.72,
+      "text": "We are the leaders and one clear can do a lot of things that we create the games already"
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 11.72,
+      "end": 22.32,
+      "text": "We are the leaders and one clear can do a lot of things that we create the game"
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 0.0,
+      "end": 7.0,
+      "text": "problems. We have the same problem. If energy has the same problem, you can grab your answer"
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 7.0,
+      "end": 10.0,
+      "text": "and you can feel the answer in the solution. Thank you."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 0.0,
+      "end": 7.0,
+      "text": "We can get the one solution through that the A will replace the jobs according to the"
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 7.0,
+      "end": 11.0,
+      "text": "rule around 125, 85 million jobs has been remastered."
+    },
+    {
+      "speaker_id": "SPEAKER_01",
+      "start": 0.0,
+      "end": 4.0,
+      "text": "So, ITK is the online site."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 4.0,
+      "end": 9.0,
+      "text": "Are you missing out on conflits, headlines, changed past and catching up is impossible?"
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 9.0,
+      "end": 13.0,
+      "text": "The world won't wait for you. That's why there's importance."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 0.0,
+      "end": 1.0,
+      "text": "That's why there's imports."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 1.0,
+      "end": 5.0,
+      "text": "You can see on the note that short, crisp stores in just 60 words."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 5.0,
+      "end": 10.0,
+      "text": "All big businesses, ports, entertainment, all in one place."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 10.0,
+      "end": 11.0,
+      "text": "Anytime, anywhere."
+    },
+    {
+      "speaker_id": "SPEAKER_00",
+      "start": 11.0,
+      "end": 13.0,
+      "text": "Stay at base, it's loud."
+    }
+  ]
+}

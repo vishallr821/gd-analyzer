@@ -32,7 +32,8 @@ class SpeakerDiarizer:
 
     def load_model(self) -> None:
         """Load the pyannote speaker-diarization pipeline (singleton)."""
-        logger.info("CORE_DIARIZATION_LOAD_MODEL_V3_START")
+        import inspect
+        logger.info("CORE_DIARIZATION_LOAD_MODEL_V4 (File: %s)", inspect.getfile(self.__class__))
         
         if SpeakerDiarizer._pipeline is not None:
             logger.info("Diarization pipeline already loaded — skipping")
@@ -85,6 +86,20 @@ class SpeakerDiarizer:
         input_data = {"waveform": waveform, "sample_rate": sample_rate}
 
         diarization = SpeakerDiarizer._pipeline(input_data)
+        
+        # Handle different return types (Annotation vs DiarizeOutput vs legacy)
+        if not hasattr(diarization, "itertracks"):
+            # V4 discovery confirmed it has 'speaker_diarization'
+            for attr in ["speaker_diarization", "annotation", "results"]:
+                if hasattr(diarization, attr):
+                    diarization = getattr(diarization, attr)
+                    break
+        
+        # FINAL GUARD: If we STILL don't have itertracks
+        if not hasattr(diarization, "itertracks"):
+            raise AttributeError(
+                f"Diarization output ({type(diarization).__name__}) has no 'itertracks'. "
+            )
 
         segments: list[DiarizationSegment] = []
         for turn, _, speaker in diarization.itertracks(yield_label=True):
