@@ -204,3 +204,67 @@ class ResponseParser:
             interruption_count=prev.interruption_count + curr.interruption_count,
             word_count=pw + cw,
         )
+
+
+def merge_vision_scores(
+    scorecard: ScorecardBatch,
+    vision_metrics: dict,
+) -> ScorecardBatch:
+    """Merge vision-derived scores into an existing scorecard.
+
+    For each speaker that has sufficient vision data (≥ 30 frames ≈ 2 s),
+    computes a :class:`VisionScores` via :class:`VisionScorer`, stores the
+    result on ``speaker.vision_scores``, and sets ``speaker.combined_overall``
+    to ``0.7 * audio_overall + 0.3 * vision_overall``.
+
+    This function is safe to call even if vision is disabled or if
+    ``vision_metrics`` is empty — it simply returns the scorecard unchanged.
+
+    Args:
+        scorecard: The LLM-produced scorecard batch.
+        vision_metrics: Mapping of speaker IDs to VisionMetrics objects.
+
+    Returns:
+        The mutated scorecard with vision scores merged in.
+    """
+    if not vision_metrics:
+        return scorecard
+
+    try:
+        from vision.vision_scorer import VisionScorer
+
+        scorer = VisionScorer()
+
+        for speaker in scorecard.speakers:
+            vm = vision_metrics.get(speaker.speaker_id)
+            if vm is None:
+                continue
+            if not hasattr(vm, "frames_analyzed") or vm.frames_analyzed < 30:
+                continue
+
+            vs = scorer.compute_scores(vm)
+            speaker.vision_scores = {
+                "eye_contact": vs.eye_contact,
+                "head_stability": vs.head_stability,
+                "active_listening": vs.active_listening,
+                "expressiveness": vs.expressiveness,
+                "presence": vs.presence,
+                "overall_vision": vs.overall_vision,
+            }
+            speaker.combined_overall = round(
+                speaker.scores.overall * 0.7 + vs.overall_vision * 0.3, 2,
+            )
+            logger.info(
+                "Vision merged for %s: audio=%.2f, vision=%.2f, combined=%.2f",
+                speaker.speaker_id,
+                speaker.scores.overall,
+                vs.overall_vision,
+                speaker.combined_overall,
+            )
+
+    except ImportError:
+        logger.debug("Vision scorer not available — skipping vision merge")
+    except Exception as exc:
+        logger.warning("Vision merge failed (non-fatal): %s", exc)
+
+    return scorecard

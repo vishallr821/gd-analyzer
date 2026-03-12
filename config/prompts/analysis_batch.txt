@@ -8,12 +8,22 @@ ELAPSED TIME: {elapsed_seconds} seconds
 {transcript_block}
 --- END TRANSCRIPT ---
 
+--- QUANTITATIVE DATA ---
+Speaker Word Counts: {speaker_word_counts_json}
+Total Session Words: {total_session_words}
+Dominant Speaker (by talk time): {dominant_speaker_by_time}
+Confirmed Interruption Events: {interruption_events_json}
+--- END QUANTITATIVE DATA ---
+
 PREVIOUS SCORES (from prior batches — use these to refine and update cumulatively):
 {previous_scores_json}
 
 INSTRUCTIONS:
 1. Analyze the transcript batch above.
-2. If previous scores are provided, update them by incorporating the new evidence from this batch. Scores should evolve as more data is seen — they are cumulative, not reset per batch.
-3. If previous scores are empty ({{}}), this is the first batch. Score based solely on the transcript above.
-4. Count words and interruptions for this batch and ADD them to any previous counts.
-5. Respond with ONLY the JSON object as defined in the system prompt schema. No additional text.
+2. Use the QUANTITATIVE DATA to calibrate your scores — do not rely solely on text content.
+3. If previous scores are provided, update them by incorporating the new evidence from this batch. Scores should evolve as more data is seen — they are cumulative, not reset per batch.
+4. If previous scores are empty ({{}}), this is the first batch. Score based solely on the transcript above.
+5. Count words and interruptions for this batch and ADD them to any previous counts.
+6. Retain speakers from previous scores even if they are silent in this batch — keep their scores unchanged.
+7. Assign ALL applicable behavioral tags per the rules in the system prompt.
+8. Respond with ONLY the JSON object as defined in the system prompt schema. No additional text.

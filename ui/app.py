@@ -328,7 +328,7 @@ if not st.session_state["is_recording"] and "final_state" in st.session_state:
     st.success("✅ Session complete! Download your report below.")
     st.download_button(
         label="📥 Download Report",
-        data=final.model_dump_json(indent=2),
+        data=final.model_dump_json(indent=2, exclude={"latest_annotated_frame"}),
         file_name=f"gd_report_{final.session_id}.json",
         mime="application/json",
     )

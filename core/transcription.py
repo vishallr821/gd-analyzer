@@ -1,8 +1,9 @@
-"""Faster-Whisper speech-to-text wrapper."""
+"""Faster-Whisper speech-to-text wrapper with word-level timestamps."""
 
 from __future__ import annotations
 
 import dataclasses
+from dataclasses import field
 
 import numpy as np
 import numpy.typing as npt
@@ -14,20 +15,32 @@ logger = get_logger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class WordTiming:
+    """A single word with timing and probability metadata."""
+
+    word: str
+    start: float
+    end: float
+    probability: float
+
+
+@dataclasses.dataclass(slots=True)
 class TranscriptSegment:
-    """A single transcription segment with timing and confidence metadata.
+    """A single transcription segment with timing, confidence, and word-level detail.
 
     Attributes:
-        start: Segment start time in seconds.
-        end: Segment end time in seconds.
+        start: Segment start time in seconds (globally offset).
+        end: Segment end time in seconds (globally offset).
         text: Transcribed text content.
         confidence: Model confidence / average log-probability mapped to 0–1.
+        words: Word-level timestamps (populated when ``word_timestamps=True``).
     """
 
     start: float
     end: float
     text: str
     confidence: float
+    words: list[WordTiming] = field(default_factory=list)
 
 
 class WhisperTranscriber:
@@ -86,18 +99,58 @@ class WhisperTranscriber:
         )
         logger.info("Whisper model ready")
 
+    def _has_sufficient_audio_energy(
+        self, audio_array: np.ndarray, min_rms: float = 0.001
+    ) -> bool:
+        """Return False if the audio is essentially silence.
+        
+        Whisper hallucinates when fed near-silent audio.
+        """
+        rms = np.sqrt(np.mean(audio_array.astype(np.float32) ** 2))
+        return rms > min_rms
+
+    def _is_hallucination(self, text: str, threshold: int = 4) -> bool:
+        """Detect if a transcribed segment is a Whisper hallucination loop.
+        
+        Returns True if the same phrase repeats more than `threshold` times.
+        """
+        if not text or len(text) < 10:
+            return False
+        
+        words = text.lower().split()
+        if len(words) < 6:
+            return False
+        
+        # Check for phrase-level repetition (2-5 word phrases)
+        for phrase_len in range(2, 6):
+            for start in range(len(words) - phrase_len):
+                phrase = tuple(words[start:start + phrase_len])
+                # Count how many times this phrase appears in the full word list
+                count = sum(
+                    1 for i in range(len(words) - phrase_len + 1)
+                    if tuple(words[i:i + phrase_len]) == phrase
+                )
+                if count >= threshold:
+                    return True
+        
+        return False
+
     def transcribe(
         self,
         audio: npt.NDArray[np.float32],
         sample_rate: int,
         language: str = "en",
+        offset_seconds: float = 0.0,
     ) -> list[TranscriptSegment]:
-        """Transcribe an audio array to text segments.
+        """Transcribe an audio array to text segments with word-level timestamps.
 
         Args:
             audio: 1-D mono audio samples (float32), at *sample_rate*.
             sample_rate: Sample rate in Hz (typically 16000).
             language: BCP-47 language code (default ``"en"``).
+            offset_seconds: Global time offset to add to all timestamps.
+                Used when the audio buffer includes overlap from a previous
+                buffer — the offset ensures timestamps are globally accurate.
 
         Returns:
             List of :class:`TranscriptSegment` instances sorted by start time.
@@ -110,33 +163,68 @@ class WhisperTranscriber:
                 "Whisper model not loaded — call load_model() first"
             )
 
+        # FIX 1D: Guard against silent audio buffers
+        if not self._has_sufficient_audio_energy(audio):
+            logger.debug("Audio buffer too quiet — skipping Whisper inference.")
+            return []
+
         logger.info(
-            "Transcribing %.1f s of audio (lang=%s)",
+            "Transcribing %.1f s of audio (lang=%s, offset=%.2fs)",
             len(audio) / sample_rate,
             language,
+            offset_seconds,
         )
 
         segments_iter, _info = self._model.transcribe(  # type: ignore[union-attr]
             audio,
             language=language,
             beam_size=5,
+            condition_on_previous_text=False,
+            no_speech_threshold=0.6,
             vad_filter=True,
+            word_timestamps=True,
         )
 
         results: list[TranscriptSegment] = []
         for seg in segments_iter:
+            text = seg.text.strip()
+            
+            # FIX 1B: Filter out hallucination loops
+            if self._is_hallucination(text):
+                logger.warning("Hallucination detected and dropped: '%s...'", text[:80])
+                continue
+
             # avg_logprob is negative; map to a rough 0–1 confidence
             confidence = _logprob_to_confidence(seg.avg_logprob)
+
+            # Extract word-level timestamps if available
+            word_timings: list[WordTiming] = []
+            if seg.words:
+                for w in seg.words:
+                    word_timings.append(
+                        WordTiming(
+                            word=w.word.strip(),
+                            start=w.start + offset_seconds,
+                            end=w.end + offset_seconds,
+                            probability=w.probability,
+                        )
+                    )
+
             results.append(
                 TranscriptSegment(
-                    start=seg.start,
-                    end=seg.end,
-                    text=seg.text.strip(),
+                    start=seg.start + offset_seconds,
+                    end=seg.end + offset_seconds,
+                    text=text,
                     confidence=confidence,
+                    words=word_timings,
                 )
             )
 
-        logger.info("Transcription produced %d segments", len(results))
+        logger.info(
+            "Transcription produced %d segments (%d total words)",
+            len(results),
+            sum(len(s.words) for s in results),
+        )
         return results
 
 

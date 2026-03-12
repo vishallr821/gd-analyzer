@@ -105,6 +105,16 @@ class SpeakerEvaluation(BaseModel):
     interruption_count: int = Field(default=0, ge=0)
     word_count: int = Field(default=0, ge=0)
 
+    # ── Vision (supplementary, filled post-LLM by merge_vision_scores) ──
+    vision_scores: dict | None = Field(
+        default=None,
+        description="VisionScores dict from the vision scorer, if available",
+    )
+    combined_overall: float | None = Field(
+        default=None,
+        description="0.7 * audio overall + 0.3 * vision overall, if vision available",
+    )
+
 
 class ScorecardBatch(BaseModel):
     """Top-level LLM evaluation response for a batch of transcript data.
@@ -172,6 +182,24 @@ class SessionState(BaseModel):
         description="Utterances not yet sent to the LLM for analysis",
     )
 
+    # ── Vision (Thread 4) ─────────────────────────────────────────────
+    vision_metrics: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Per-speaker VisionMetrics objects (stored as Any to avoid circular import)",
+    )
+    face_speaker_map: dict[int, str] = Field(
+        default_factory=dict,
+        description="face_id → speaker_id mapping",
+    )
+    latest_annotated_frame: bytes | None = Field(
+        default=None,
+        description="JPEG-encoded annotated camera frame for Streamlit display",
+    )
+    camera_available: bool = Field(
+        default=False,
+        description="Whether the camera was successfully opened",
+    )
+
 
 # ── Application Settings ────────────────────────────────────────────────────
 
@@ -224,8 +252,35 @@ class Settings(BaseSettings):
     WHISPER_MODEL_SIZE: str = Field(default="base")
     SAMPLE_RATE: int = Field(default=16000, gt=0)
     CHUNK_DURATION_MS: int = Field(default=30, gt=0)
-    DIARIZATION_BATCH_SECONDS: int = Field(default=12, gt=0)
+    DIARIZATION_BATCH_SECONDS: int = Field(default=25, gt=0)
+    BUFFER_OVERLAP_SECONDS: int = Field(default=3, ge=0)
+    MIN_SPEAKERS: int = Field(default=2, ge=1)
+    MAX_SPEAKERS: int = Field(default=8, ge=1)
+    SPEAKER_REGISTRY_SIMILARITY_THRESHOLD: float = Field(default=0.60, ge=0.0, le=1.0)
     LLM_BATCH_WORD_COUNT: int = Field(default=300, gt=0)
+
+    # ── Vision (Thread 4) ──
+    VISION_ENABLED: bool = Field(default=True)
+    VISION_CAMERA_DEVICE_INDEX: int = Field(default=0, ge=0)
+    VISION_FPS: int = Field(default=15, gt=0)
+    VISION_MAX_FACES: int = Field(default=8, ge=1)
+    VISION_EYE_CONTACT_YAW_THRESHOLD: float = Field(default=20.0, gt=0.0)
+    VISION_EYE_CONTACT_PITCH_THRESHOLD: float = Field(default=15.0, gt=0.0)
+    VISION_MIN_FACE_DURATION_SECONDS: float = Field(default=1.0, ge=0.0)
+    VISION_ANNOTATE_FRAME: bool = Field(default=True)
+
+    # ── Vision scoring ──
+    VISION_SMILE_MOUTH_THRESHOLD: float = Field(default=0.12, ge=0.0, le=1.0)
+    VISION_SMILE_EYE_THRESHOLD: float = Field(default=0.30, ge=0.0, le=1.0)
+    VISION_ATTENTION_YAW_LIMIT: float = Field(default=35.0, gt=0.0)
+    VISION_NOD_MIN_PITCH: float = Field(default=8.0, gt=0.0)
+    VISION_NOD_MIN_DISTANCE: int = Field(default=8, gt=0)
+    VISION_NOD_MIN_PROMINENCE: float = Field(default=5.0, gt=0.0)
+    VISION_SCORE_WEIGHT_EYE_CONTACT: float = Field(default=0.30, ge=0.0, le=1.0)
+    VISION_SCORE_WEIGHT_STABILITY: float = Field(default=0.20, ge=0.0, le=1.0)
+    VISION_SCORE_WEIGHT_LISTENING: float = Field(default=0.25, ge=0.0, le=1.0)
+    VISION_SCORE_WEIGHT_EXPRESSION: float = Field(default=0.15, ge=0.0, le=1.0)
+    VISION_SCORE_WEIGHT_PRESENCE: float = Field(default=0.10, ge=0.0, le=1.0)
 
     @model_validator(mode="before")
     @classmethod

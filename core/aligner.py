@@ -1,9 +1,14 @@
-"""Aligner — merges diarization segments with transcription segments by timestamp."""
+"""Aligner — merges diarization segments with transcription segments by timestamp.
+
+Supports both word-level and segment-level alignment. When word-level
+timestamps are available (from ``word_timestamps=True`` in Whisper), the
+aligner uses per-word speaker attribution for more accurate results.
+"""
 
 from __future__ import annotations
 
 from core.diarization import DiarizationSegment
-from core.transcription import TranscriptSegment
+from core.transcription import TranscriptSegment, WordTiming
 from models.schemas import Utterance
 from utils.logger import get_logger
 
@@ -21,9 +26,10 @@ class TranscriptAligner:
     """Aligns diarization and transcription results into speaker-attributed Utterances.
 
     For each :class:`TranscriptSegment`, the diarization segment with the
-    greatest temporal overlap is selected.  Segments with no overlap are
-    assigned ``speaker_id="UNKNOWN"``.  Utterances where two different
-    speakers are active within a 500 ms window are flagged as interruptions.
+    greatest temporal overlap is selected.  When word-level timestamps are
+    available, the aligner uses per-word speaker attribution for finer results.
+    Utterances where two different speakers are active within a 500 ms window
+    are flagged as interruptions.
     """
 
     def align(
@@ -32,6 +38,9 @@ class TranscriptAligner:
         transcription: list[TranscriptSegment],
     ) -> list[Utterance]:
         """Align diarization and transcription segments by timestamp overlap.
+
+        Uses word-level timestamps for alignment when available; falls back
+        to segment-level timestamps if ``words`` is empty.
 
         Args:
             diarization: Speaker-labelled time segments from the diarizer.
@@ -43,21 +52,41 @@ class TranscriptAligner:
         """
         utterances: list[Utterance] = []
 
-        for tseg in transcription:
-            speaker_id = self._find_best_speaker(tseg, diarization)
-            utterances.append(
-                Utterance(
-                    speaker_id=speaker_id,
-                    text=tseg.text,
-                    start_time=tseg.start,
-                    end_time=tseg.end,
-                    confidence=tseg.confidence,
-                    is_interruption=False,  # set in second pass
-                )
-            )
+        for segment in transcription:
+            if not segment.words:
+                # Fall back to segment-level overlap
+                speaker = self._find_speaker_by_overlap(segment, diarization)
+                utterances.append(self._make_utterance(segment, speaker))
+                continue
 
-        # Second pass: mark interruptions
-        self._mark_interruptions(utterances)
+            # Assign each word to a speaker based on its midpoint timestamp
+            word_speakers: list[str] = []
+            for word in segment.words:
+                word_mid = (word.start + word.end) / 2.0
+                speaker = self._find_speaker_at_time(word_mid, diarization)
+                word_speakers.append(speaker)
+
+            # Group consecutive words by speaker → split segment if needed
+            groups = self._group_consecutive(segment.words, word_speakers)
+            for words_group, speaker_id in groups:
+                text = " ".join(w.word for w in words_group).strip()
+                if len(text) < 3:
+                    continue  # skip noise fragments
+                
+                confidence = sum(w.probability for w in words_group) / len(words_group)
+                utterances.append(
+                    Utterance(
+                        speaker_id=speaker_id,
+                        text=text,
+                        start_time=words_group[0].start,
+                        end_time=words_group[-1].end,
+                        confidence=confidence,
+                        is_interruption=False,  # Computed separately later
+                    )
+                )
+
+        # Re-compute interruptions after full alignment
+        utterances = self._detect_interruptions(utterances)
 
         logger.info(
             "Aligned %d transcript segments → %d utterances (%d interruptions)",
@@ -67,84 +96,82 @@ class TranscriptAligner:
         )
         return utterances
 
-    # ── Internal ─────────────────────────────────────────────────────────
+    def _group_consecutive(
+        self, words: list[WordTiming], speakers: list[str]
+    ) -> list[tuple[list[WordTiming], str]]:
+        """Group words into chunks based on contiguous speaker assignment."""
+        if not words:
+            return []
 
-    @staticmethod
-    def _compute_overlap(
-        seg_start: float,
-        seg_end: float,
-        ref_start: float,
-        ref_end: float,
-    ) -> float:
-        """Compute the temporal overlap in seconds between two intervals.
+        groups: list[tuple[list[WordTiming], str]] = []
+        current_group = [words[0]]
+        current_speaker = speakers[0]
 
-        Args:
-            seg_start: Start of the first interval.
-            seg_end: End of the first interval.
-            ref_start: Start of the second interval.
-            ref_end: End of the second interval.
+        for i in range(1, len(words)):
+            if speakers[i] == current_speaker:
+                current_group.append(words[i])
+            else:
+                groups.append((current_group, current_speaker))
+                current_group = [words[i]]
+                current_speaker = speakers[i]
 
-        Returns:
-            Overlap duration in seconds (``>= 0``).
-        """
-        overlap_start = max(seg_start, ref_start)
-        overlap_end = min(seg_end, ref_end)
-        return max(0.0, overlap_end - overlap_start)
+        groups.append((current_group, current_speaker))
+        return groups
 
-    def _find_best_speaker(
-        self,
-        tseg: TranscriptSegment,
-        diarization: list[DiarizationSegment],
+    def _make_utterance(self, tseg: TranscriptSegment, speaker_id: str) -> Utterance:
+        """Create an Utterance for a segment fallback."""
+        return Utterance(
+            speaker_id=speaker_id,
+            text=tseg.text,
+            start_time=tseg.start,
+            end_time=tseg.end,
+            confidence=tseg.confidence,
+            is_interruption=False,
+        )
+
+    def _find_speaker_by_overlap(
+        self, tseg: TranscriptSegment, diarization: list[DiarizationSegment]
     ) -> str:
-        """Find the diarization segment with maximum overlap for a transcript segment.
-
-        Args:
-            tseg: A single transcript segment.
-            diarization: All diarization segments.
-
-        Returns:
-            Speaker ID of the best-matching diarization segment, or
-            ``"UNKNOWN"`` if no overlap exists.
-        """
+        """Find the diarization segment with the most overlap with the TranscriptSegment."""
         best_speaker = _UNKNOWN_SPEAKER
         best_overlap = 0.0
 
         for dseg in diarization:
-            overlap = self._compute_overlap(
-                tseg.start, tseg.end,
-                dseg.start, dseg.end,
-            )
+            overlap_start = max(tseg.start, dseg.start)
+            overlap_end = min(tseg.end, dseg.end)
+            overlap = max(0.0, overlap_end - overlap_start)
+
             if overlap > best_overlap:
                 best_overlap = overlap
                 best_speaker = dseg.speaker_id
 
         return best_speaker
 
-    @staticmethod
-    def _mark_interruptions(utterances: list[Utterance]) -> None:
-        """Flag utterances as interruptions based on speaker overlap.
+    def _find_speaker_at_time(self, t: float, segments: list[DiarizationSegment]) -> str:
+        """Find the speaker active precisely at timestamp t, or the nearest one."""
+        if not segments:
+            return _UNKNOWN_SPEAKER
 
-        An utterance is marked as an interruption if another utterance from a
-        *different* speaker is active within a 500 ms window of it.
+        for seg in segments:
+            if seg.start <= t <= seg.end:
+                return seg.speaker_id
+        
+        # t falls in a gap — assign to nearest segment
+        nearest = min(segments, key=lambda s: min(abs(s.start - t), abs(s.end - t)))
+        return nearest.speaker_id
 
-        Args:
-            utterances: Mutable list of utterances (modified in place).
+    def _detect_interruptions(self, utterances: list[Utterance]) -> list[Utterance]:
+        """Flag utterances as interruptions.
+        
+        An interruption occurs if a new speaker starts speaking while the previous
+        speaker was still active (or right after), causing an overlap.
         """
-        for i, utt_a in enumerate(utterances):
-            for j, utt_b in enumerate(utterances):
-                if i == j:
-                    continue
-                if utt_a.speaker_id == utt_b.speaker_id:
-                    continue
-                if utt_a.speaker_id == _UNKNOWN_SPEAKER:
-                    continue
-
-                # Check if the two utterances are within the interruption window
-                gap = max(
-                    utt_b.start_time - utt_a.end_time,
-                    utt_a.start_time - utt_b.end_time,
-                )
-                # If gap is negative they overlap; if gap < window they're close enough
-                if gap < _INTERRUPTION_WINDOW_S:
-                    utt_a.is_interruption = True
-                    break  # Only need to find one overlapping neighbour
+        for i in range(1, len(utterances)):
+            prev, curr = utterances[i - 1], utterances[i]
+            if (
+                curr.speaker_id != prev.speaker_id
+                and curr.start_time < prev.end_time - 0.3  # overlap > 300ms
+                and prev.end_time - prev.start_time > 0.5   # prev turn was substantial
+            ):
+                utterances[i] = utterances[i].model_copy(update={"is_interruption": True})
+        return utterances

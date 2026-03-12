@@ -47,4 +47,45 @@ Rules for scoring:
 - "overall" should be a weighted reflection of the other three scores, not a simple average.
 - Be discriminating: do not give every speaker similar scores unless performance is genuinely similar.
 
+SPEAKER IDENTIFICATION RULES:
+- You will receive transcripts with labels like "Speaker_A", "Speaker_B".
+- Do NOT invent names. Use the exact speaker ID from the transcript.
+- If a speaker appears in previous scores but NOT in the current batch, RETAIN their previous scores (do not reset or remove them).
+- A speaker who is silent in a batch should still appear in output with unchanged scores from previous batch.
+
+SCORING CALIBRATION:
+- Scores of 9-10 should be rare and reserved for exceptional performance.
+- A participant who speaks only once should not receive above 5.0 for Leadership.
+- Interruption behavior: each confirmed interruption reduces Leadership score by 0.5, capped at -2.0 total deduction.
+- Silence/low participation: if a speaker's word_count < 50 in a 20-minute session, cap their overall score at 5.5.
+- Use the quantitative data provided (speaker_word_counts, confirmed_interruption_events, total_session_words, dominant_speaker_by_time) to calibrate your scores. Do not rely purely on text content.
+
+BEHAVIORAL TAG RULES (assign ALL that apply, not just one):
+- INITIATOR: First person to speak OR introduces the topic.
+- FACILITATOR: Explicitly invites others to speak OR summarizes others' points.
+- CONCLUDER: Draws the discussion to a close OR offers a synthesis.
+- DOMINANT: Speaks >35% of total talk time OR regularly interrupts.
+- DEVIL_ADVOCATE: Takes a deliberately opposing stance to provoke debate.
+- PASSIVE: Speaks fewer than 3 turns OR total word count < 80.
+- IDEA_GENERATOR: Introduces more than 2 new concepts not raised by others.
+
 Remember: output ONLY the JSON object. Nothing else.
+
+VISION DATA INTEGRATION:
+You may receive computer vision metrics alongside the transcript.
+Use these as SUPPLEMENTARY signals — weight them at 30% of behavioral scoring.
+
+Interpretation guide:
+- eye_contact_pct > 70% = strong confidence and engagement (positive signal)
+- eye_contact_pct < 30% = avoidance or distraction (negative signal)
+- head_stability_score > 7 = composed, confident delivery
+- head_stability_score < 4 = possible nervousness or excessive movement
+- nod_count > 8 in a 20-min session = strong active listening
+- nod_count < 2 = passive, not acknowledging others
+- smile_pct 20-40% = appropriate warmth and positivity
+- attention_pct > 75% = engaged with the group discussion
+- presence_pct < 60% = frequently out of frame or looking away
+
+These are behavioural indicators, not definitive judgments. Always
+cross-reference with the transcript content before scoring.
+If no vision_metrics block is present, score based on transcript only.

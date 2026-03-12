@@ -1,4 +1,8 @@
-"""WebRTC Voice Activity Detection wrapper."""
+"""WebRTC Voice Activity Detection wrapper with hangover scheme.
+
+The hangover prevents the VAD from immediately dropping frames when speech
+pauses briefly (e.g. between consonants or during natural micro-pauses).
+"""
 
 from __future__ import annotations
 
@@ -12,6 +16,12 @@ logger = get_logger(__name__)
 _VALID_FRAME_DURATIONS_MS = frozenset({10, 20, 30})
 _BYTES_PER_SAMPLE = 2  # 16-bit PCM = 2 bytes per sample
 
+# Default hangover: 8 frames × 30ms = 240ms of silence kept after speech ends.
+_DEFAULT_HANGOVER_FRAMES = 8
+
+# Minimum speech ratio to consider a buffer worth processing.
+_MIN_SPEECH_RATIO = 0.15
+
 
 class VoiceActivityDetector:
     """Detects voice activity in raw PCM audio frames using WebRTC VAD.
@@ -24,14 +34,21 @@ class VoiceActivityDetector:
     Args:
         aggressiveness: VAD aggressiveness mode (0–3).
             Higher values are more aggressive at filtering out non-speech.
+        hangover_frames: Number of frames to keep after speech ends.
+            At 30ms/frame, 8 frames = 240ms of post-speech silence retained.
     """
 
-    def __init__(self, aggressiveness: int = 2) -> None:
+    def __init__(
+        self,
+        aggressiveness: int = 1,
+        hangover_frames: int = _DEFAULT_HANGOVER_FRAMES,
+    ) -> None:
         if not 0 <= aggressiveness <= 3:
             raise ValueError(f"aggressiveness must be 0–3, got {aggressiveness}")
 
         self._aggressiveness: int = aggressiveness
         self._vad: webrtcvad.Vad = webrtcvad.Vad(aggressiveness)
+        self._hangover_frames: int = hangover_frames
 
     # ── Public API ───────────────────────────────────────────────────────
 
@@ -97,13 +114,53 @@ class VoiceActivityDetector:
         frames: list[bytes],
         sample_rate: int,
     ) -> list[bytes]:
-        """Return only the frames classified as containing speech.
+        """Return frames containing speech, with hangover to preserve context.
+
+        Unlike simple per-frame filtering, this method keeps N frames of
+        silence after each speech segment to avoid cutting off consonants
+        and soft-spoken words.
 
         Args:
             frames: List of raw PCM byte frames.
             sample_rate: Audio sample rate in Hz.
 
         Returns:
-            A filtered list containing only speech frames.
+            A filtered list containing speech frames plus hangover frames.
         """
-        return [f for f in frames if self.is_speech(f, sample_rate)]
+        results = [self._vad.is_speech(f, sample_rate) for f in frames]
+
+        hangover_count = 0
+        filtered: list[bytes] = []
+
+        for frame, frame_is_speech in zip(frames, results):
+            if frame_is_speech:
+                hangover_count = self._hangover_frames
+                filtered.append(frame)
+            elif hangover_count > 0:
+                hangover_count -= 1
+                filtered.append(frame)  # keep post-speech silence frames
+            # else: true silence, discard
+
+        return filtered
+
+    def speech_ratio(
+        self,
+        frames: list[bytes],
+        sample_rate: int,
+    ) -> float:
+        """Compute the fraction of frames classified as speech.
+
+        Used as a buffer-level gate: if the ratio is below ~15%, the buffer
+        is mostly silence and can be skipped entirely.
+
+        Args:
+            frames: List of raw PCM byte frames.
+            sample_rate: Audio sample rate in Hz.
+
+        Returns:
+            Speech ratio in ``[0.0, 1.0]``.
+        """
+        if not frames:
+            return 0.0
+        speech_count = sum(1 for f in frames if self._vad.is_speech(f, sample_rate))
+        return speech_count / len(frames)

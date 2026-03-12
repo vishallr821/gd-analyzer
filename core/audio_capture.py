@@ -1,175 +1,163 @@
-"""PyAudio microphone streaming for real-time audio capture."""
+"""
+audio_capture.py
 
-from __future__ import annotations
+Dual-mode audio capture:
+- SOCKET mode (default in WSL2): receives PCM from audio_bridge.py on Windows
+- DIRECT mode: opens mic directly via PyAudio (works on native Windows/Linux)
 
-from typing import Any, Callable
+Mode is selected automatically based on USE_AUDIO_BRIDGE in .env
+"""
 
+import socket
+import struct
+import threading
+import queue
 import pyaudio
-
-from models.schemas import Settings
+import numpy as np
+import os
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
 
-# PyAudio format constant for 16-bit signed PCM
-_PA_FORMAT = pyaudio.paInt16
-_CHANNELS = 1
-_BYTES_PER_SAMPLE = 2  # 16-bit = 2 bytes
+SOCKET_HOST = os.getenv("AUDIO_BRIDGE_HOST", "127.0.0.1")
+SOCKET_PORT = int(os.getenv("AUDIO_BRIDGE_PORT", "9876"))
+USE_BRIDGE  = os.getenv("USE_AUDIO_BRIDGE", "true").lower() == "true"
 
 
 class AudioCapture:
-    """Captures audio from a microphone using PyAudio.
-
-    Reads fixed-duration chunks of raw PCM bytes from the default (or selected)
-    input device and delivers them to a caller-supplied callback.
-
-    Args:
-        settings: Application settings providing ``SAMPLE_RATE`` and
-            ``CHUNK_DURATION_MS``.
-        device_index: Optional PyAudio device index.  When ``None`` the
-            system default input device is used.
+    """
+    Captures audio either from a Windows mic bridge (WSL2 mode)
+    or directly from PyAudio (native mode).
+    Calls callback(pcm_bytes) for every chunk received.
     """
 
-    def __init__(
-        self,
-        settings: Settings,
-        device_index: int | None = None,
-    ) -> None:
-        self._sample_rate: int = settings.SAMPLE_RATE
-        self._chunk_duration_ms: int = settings.CHUNK_DURATION_MS
-        self._frames_per_chunk: int = int(
-            self._sample_rate * self._chunk_duration_ms / 1000
-        )
-        self._device_index: int | None = device_index
+    def __init__(self, settings=None, sample_rate: int = 16000,
+                 chunk_ms: int = 30, device_index: int | None = None):
+        # Accept either a Settings object or direct params
+        if settings is not None and hasattr(settings, 'SAMPLE_RATE'):
+            self.sample_rate  = settings.SAMPLE_RATE
+            self.chunk_frames = int(settings.SAMPLE_RATE * settings.CHUNK_DURATION_MS / 1000)
+            self.device_index = None
+        else:
+            self.sample_rate  = sample_rate
+            self.chunk_frames = int(sample_rate * chunk_ms / 1000)
+            self.device_index = device_index
+        self._stop        = threading.Event()
+        self._thread: threading.Thread | None = None
 
-        self._pa: pyaudio.PyAudio | None = None
-        self._stream: pyaudio.Stream | None = None
-        self._callback: Callable[[bytes], None] | None = None
-        self._is_running: bool = False
+    def start_stream(self, callback):
+        """Start capturing. callback(pcm_bytes) called per chunk."""
+        self._stop.clear()
+        if USE_BRIDGE:
+            logger.info(f"Audio mode: SOCKET BRIDGE ({SOCKET_HOST}:{SOCKET_PORT})")
+            self._thread = threading.Thread(
+                target=self._socket_loop, args=(callback,), daemon=True
+            )
+        else:
+            logger.info("Audio mode: DIRECT PyAudio")
+            self._thread = threading.Thread(
+                target=self._pyaudio_loop, args=(callback,), daemon=True
+            )
+        self._thread.start()
 
-    # ── Public API ───────────────────────────────────────────────────────
-
-    @staticmethod
-    def list_input_devices() -> list[dict[str, Any]]:
-        """Enumerate available audio input devices.
-
-        Returns:
-            A list of dicts, each containing ``index``, ``name``,
-            ``max_input_channels``, and ``default_sample_rate``.
-        """
-        pa = pyaudio.PyAudio()
-        devices: list[dict[str, Any]] = []
-        try:
-            for i in range(pa.get_device_count()):
-                info = pa.get_device_info_by_index(i)
-                if info.get("maxInputChannels", 0) > 0:
-                    devices.append({
-                        "index": i,
-                        "name": info["name"],
-                        "max_input_channels": info["maxInputChannels"],
-                        "default_sample_rate": info["defaultSampleRate"],
-                    })
-        finally:
-            pa.terminate()
-        return devices
-
-    def start_stream(self, callback: Callable[[bytes], None]) -> None:
-        """Open the microphone and begin streaming chunks to *callback*.
-
-        Each invocation of *callback* receives a ``bytes`` object containing
-        exactly one chunk of raw 16-bit signed PCM audio (little-endian,
-        mono, at ``SAMPLE_RATE``).
-
-        Args:
-            callback: Function called with raw PCM bytes for every chunk.
-
-        Raises:
-            RuntimeError: If the stream is already running.
-        """
-        if self._is_running:
-            raise RuntimeError("Audio stream is already running")
-
-        self._callback = callback
-        self._pa = pyaudio.PyAudio()
-
-        device_name = "system default"
-        if self._device_index is not None:
-            info = self._pa.get_device_info_by_index(self._device_index)
-            device_name = str(info.get("name", self._device_index))
-
-        logger.info(
-            "Opening audio stream — device=%s, rate=%d, chunk=%dms (%d frames)",
-            device_name,
-            self._sample_rate,
-            self._chunk_duration_ms,
-            self._frames_per_chunk,
-        )
-
-        self._stream = self._pa.open(
-            format=_PA_FORMAT,
-            channels=_CHANNELS,
-            rate=self._sample_rate,
-            input=True,
-            input_device_index=self._device_index,
-            frames_per_buffer=self._frames_per_chunk,
-            stream_callback=self._pyaudio_callback,
-        )
-        self._is_running = True
-        self._stream.start_stream()
-
-    def stop_stream(self) -> None:
-        """Gracefully close the audio stream and release PyAudio resources."""
-        self._is_running = False
-
-        if self._stream is not None:
-            try:
-                if self._stream.is_active():
-                    self._stream.stop_stream()
-                self._stream.close()
-            except OSError:
-                logger.warning("Error closing audio stream (device may have disconnected)")
-            self._stream = None
-
-        if self._pa is not None:
-            self._pa.terminate()
-            self._pa = None
-
+    def stop_stream(self):
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=3.0)
         logger.info("Audio stream stopped")
 
-    @property
-    def is_running(self) -> bool:
-        """Whether the audio stream is currently active."""
-        return self._is_running
+    # ── SOCKET MODE ───────────────────────────────────────────────────────────
 
-    @property
-    def frames_per_chunk(self) -> int:
-        """Number of audio frames in each chunk."""
-        return self._frames_per_chunk
-
-    # ── Internal ─────────────────────────────────────────────────────────
-
-    def _pyaudio_callback(
-        self,
-        in_data: bytes | None,
-        frame_count: int,
-        time_info: dict[str, float],
-        status_flags: int,
-    ) -> tuple[None, int]:
-        """PyAudio stream callback — forwards raw PCM to the user callback.
-
-        Args:
-            in_data: Raw audio bytes from the input device.
-            frame_count: Number of frames in ``in_data``.
-            time_info: Dictionary of timing information from PortAudio.
-            status_flags: PortAudio status flags.
-
-        Returns:
-            Tuple of ``(None, paContinue)`` to keep the stream alive.
+    def _socket_loop(self, callback):
         """
-        if status_flags:
-            logger.warning("PyAudio status flags: %d", status_flags)
+        Receives length-prefixed PCM chunks from audio_bridge.py on Windows.
+        Reconnects automatically if connection drops.
+        """
+        while not self._stop.is_set():
+            try:
+                server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                server.bind(("0.0.0.0", SOCKET_PORT))
+                server.listen(1)
+                server.settimeout(2.0)
+                logger.info(f"Waiting for Windows audio bridge on port {SOCKET_PORT}...")
 
-        if in_data is not None and self._callback is not None:
-            self._callback(in_data)
+                try:
+                    conn, addr = server.accept()
+                except socket.timeout:
+                    server.close()
+                    continue
 
-        return (None, pyaudio.paContinue)
+                logger.info(f"Audio bridge connected from {addr}")
+                conn.settimeout(30.0)
+
+                while not self._stop.is_set():
+                    raw_len = self._recv_exactly(conn, 4)
+                    if raw_len is None:
+                        break
+                    chunk_len = struct.unpack(">I", raw_len)[0]
+                    chunk = self._recv_exactly(conn, chunk_len)
+                    if chunk is None:
+                        break
+                    callback(chunk)
+
+                conn.close()
+                server.close()
+                logger.warning("Audio bridge disconnected — waiting for reconnect")
+
+            except Exception as e:
+                logger.error(f"Socket audio error: {e}")
+                try:
+                    server.close()
+                except Exception:
+                    pass
+
+    def _recv_exactly(self, conn, n: int) -> bytes | None:
+        data = bytearray()
+        while len(data) < n:
+            try:
+                chunk = conn.recv(n - len(data))
+                if not chunk:
+                    return None
+                data.extend(chunk)
+            except socket.timeout:
+                if self._stop.is_set():
+                    return None
+        return bytes(data)
+
+    # ── DIRECT PYAUDIO MODE ───────────────────────────────────────────────────
+
+    def _pyaudio_loop(self, callback):
+        """Direct mic capture via PyAudio. Works on Windows/native Linux."""
+        p = pyaudio.PyAudio()
+        try:
+            stream = p.open(
+                format=pyaudio.paInt16,
+                channels=1,
+                rate=self.sample_rate,
+                input=True,
+                input_device_index=self.device_index,
+                frames_per_buffer=4096,
+            )
+            logger.info("PyAudio stream opened")
+            while not self._stop.is_set():
+                data = stream.read(self.chunk_frames, exception_on_overflow=False)
+                callback(data)
+            stream.stop_stream()
+            stream.close()
+        except Exception as e:
+            logger.error(f"PyAudio error: {e}")
+        finally:
+            p.terminate()
+
+    @staticmethod
+    def list_input_devices() -> list[dict]:
+        """List available mic devices. Only works in direct mode."""
+        p = pyaudio.PyAudio()
+        devices = []
+        for i in range(p.get_device_count()):
+            info = p.get_device_info_by_index(i)
+            if info["maxInputChannels"] > 0:
+                devices.append({"index": i, "name": info["name"]})
+        p.terminate()
+        return devices

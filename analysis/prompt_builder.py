@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 from models.schemas import Utterance
 from utils.logger import get_logger
@@ -38,6 +39,7 @@ class PromptBuilder:
         batch_number: int,
         elapsed_seconds: float,
         previous_scores: dict | None = None,
+        vision_metrics: dict[str, Any] | None = None,
     ) -> tuple[str, str]:
         """Build the system and user prompts for a single analysis batch.
 
@@ -48,6 +50,8 @@ class PromptBuilder:
             elapsed_seconds: Total elapsed time in the session so far.
             previous_scores: Cumulative scores from prior batches, or
                 ``None`` for the first batch.
+            vision_metrics: Per-speaker VisionMetrics objects from Thread 4,
+                or ``None`` if vision is disabled.
 
         Returns:
             A ``(system_prompt, user_prompt)`` tuple ready to send to the LLM.
@@ -61,19 +65,56 @@ class PromptBuilder:
             indent=2,
         )
 
+        # ── Compute quantitative data for LLM calibration ────────────────
+        speaker_word_counts: dict[str, int] = {}
+        speaker_talk_time: dict[str, float] = {}
+        interruption_events: list[dict[str, str | float]] = []
+
+        for utt in utterances:
+            wc = len(utt.text.split())
+            speaker_word_counts[utt.speaker_id] = (
+                speaker_word_counts.get(utt.speaker_id, 0) + wc
+            )
+            duration = utt.end_time - utt.start_time
+            speaker_talk_time[utt.speaker_id] = (
+                speaker_talk_time.get(utt.speaker_id, 0.0) + duration
+            )
+            if utt.is_interruption:
+                interruption_events.append({
+                    "interrupter": utt.speaker_id,
+                    "at_seconds": round(utt.start_time, 1),
+                })
+
+        total_session_words = sum(speaker_word_counts.values())
+        dominant_speaker_by_time = (
+            max(speaker_talk_time, key=speaker_talk_time.get)  # type: ignore[arg-type]
+            if speaker_talk_time
+            else "UNKNOWN"
+        )
+
         user_prompt = batch_template.format(
             topic=topic,
             transcript_block=transcript_block,
             elapsed_seconds=f"{elapsed_seconds:.1f}",
             batch_number=batch_number,
             previous_scores_json=previous_scores_json,
+            speaker_word_counts_json=json.dumps(speaker_word_counts),
+            total_session_words=total_session_words,
+            dominant_speaker_by_time=dominant_speaker_by_time,
+            interruption_events_json=json.dumps(interruption_events, indent=2),
         )
 
+        # ── Append vision metrics block (supplementary) ──────────────────
+        vision_block = self._format_vision_metrics(vision_metrics)
+        if vision_block:
+            user_prompt += "\n\n" + vision_block
+
         logger.info(
-            "Built batch prompt #%d — %d utterances, %.1fs elapsed",
+            "Built batch prompt #%d — %d utterances, %.1fs elapsed, %d total words",
             batch_number,
             len(utterances),
             elapsed_seconds,
+            total_session_words,
         )
         return system_prompt, user_prompt
 
@@ -93,6 +134,48 @@ class PromptBuilder:
             self._system_prompt_cache = path.read_text(encoding="utf-8")
             logger.info("Loaded system prompt from %s", path)
         return self._system_prompt_cache
+
+    @staticmethod
+    def _format_vision_metrics(
+        vision_metrics: dict[str, Any] | None,
+    ) -> str:
+        """Format VisionMetrics objects into a prompt-ready text block.
+
+        Args:
+            vision_metrics: Mapping of speaker IDs to VisionMetrics objects,
+                or ``None`` if vision is disabled.
+
+        Returns:
+            Formatted text block, or empty string if no data available.
+        """
+        if not vision_metrics:
+            return ""
+
+        vision_block: dict[str, dict[str, float | int]] = {}
+        for speaker_id, vm in vision_metrics.items():
+            # vm may be a VisionMetrics object (with properties) or a dict
+            if hasattr(vm, "eye_contact_pct"):
+                vision_block[speaker_id] = {
+                    "eye_contact_pct": round(vm.eye_contact_pct, 1),
+                    "head_stability_score": round(vm.head_stability_score, 1),
+                    "smile_pct": round(vm.smile_pct, 1),
+                    "nod_count": vm.nod_count,
+                    "attention_pct": round(vm.attention_pct, 1),
+                    "presence_pct": round(vm.presence_pct, 1),
+                }
+            elif isinstance(vm, dict):
+                vision_block[speaker_id] = vm
+
+        if not vision_block:
+            return ""
+
+        return (
+            "--- VISION METRICS (supplementary non-verbal analysis) ---\n"
+            + json.dumps(vision_block, indent=2)
+            + "\n--- END VISION METRICS ---"
+        )
+
+    # ── Template loading (cached) ────────────────────────────────────────
 
     def _load_batch_template(self) -> str:
         """Load and cache the batch analysis template from ``analysis_batch.txt``.

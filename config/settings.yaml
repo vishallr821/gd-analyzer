@@ -21,24 +21,30 @@ vad_aggressiveness: 1
 # DIARIZATION
 # ─────────────────────────────────────────────────────────────────
 # Seconds of audio accumulated before running speaker diarization.
-diarization_batch_seconds: 8
+# Whisper needs ~25s of context for coherent transcription.
+diarization_batch_seconds: 25
 
-# Overlap between consecutive audio buffers (0.0–1.0).
-# 10% overlap avoids cutting words at buffer boundaries.
-buffer_overlap_pct: 0.10
+# Fixed overlap in seconds between consecutive audio buffers.
+# Prevents word-boundary drops at buffer seams.
+buffer_overlap_seconds: 3
 
 # pyannote pipeline model name (HuggingFace ID).
 diarization_model_name: "pyannote/speaker-diarization-3.1"
 
 # Speaker count bounds used by the diarization pipeline.
-max_speakers: 6
-min_speakers: 1
+# max_speakers must be high enough to detect all participants.
+max_speakers: 8
+min_speakers: 2
+
+# Minimum cosine similarity (0.0 - 1.0) required to merge speakers
+# across different audio buffers. Lower values = more lenient merging.
+speaker_registry_similarity_threshold: 0.60
 
 # ─────────────────────────────────────────────────────────────────
 # TRANSCRIPTION
 # ─────────────────────────────────────────────────────────────────
 # Faster-Whisper model size: tiny | base | small | medium | large-v2 | large-v3
-whisper_model_size: base
+whisper_model_size: large-v3-turbo
 
 # Two-letter language code for Whisper. Set to null for auto-detect.
 transcription_language: "en"
@@ -56,7 +62,7 @@ llm_provider: openai
 llm_model_name: "gpt-4o-mini"
 
 # Approximate word count per batch sent to the LLM.
-llm_batch_word_count: 50
+llm_batch_word_count: 150
 
 # Sampling temperature (lower = more deterministic).
 llm_temperature: 0.3
@@ -72,3 +78,57 @@ poll_interval_seconds: 1.5
 
 # Pixel height of the scrollable transcript container.
 transcript_scroll_height_px: 400
+
+# ─────────────────────────────────────────────────────────────────
+# VISION (Thread 4 — Non-Verbal Analysis)
+# ─────────────────────────────────────────────────────────────────
+# Set enabled: false to disable the entire vision pipeline.
+vision_enabled: true
+
+# OpenCV device index (0 = default webcam).
+vision_camera_device_index: 0
+
+# Target capture rate in frames per second.
+vision_fps: 15
+
+# Maximum simultaneous faces MediaPipe will track.
+vision_max_faces: 8
+
+# Head yaw (degrees) within which eye contact is considered True.
+vision_eye_contact_yaw_threshold: 20
+
+# Head pitch (degrees) within which eye contact is considered True.
+vision_eye_contact_pitch_threshold: 15
+
+# Faces visible for less than this duration are ignored.
+vision_min_face_duration_seconds: 1.0
+
+# Draw bounding boxes / labels / indicators on the camera feed.
+vision_annotate_frame: true
+
+# ── Smile detection ──
+# Minimum normalised mouth openness for a smile.
+vision_smile_mouth_threshold: 0.12
+# Minimum normalised eye openness (to distinguish smiles from yawns).
+vision_smile_eye_threshold: 0.30
+
+# ── Attention ──
+# Maximum yaw (degrees) to still count as "oriented toward group".
+vision_attention_yaw_limit: 35
+
+# ── Nod detection ──
+# Minimum pitch-peak height (degrees) to count as a nod.
+vision_nod_min_pitch: 8
+# Minimum frames between nod peaks (~0.5s at 15fps).
+vision_nod_min_distance: 8
+# Minimum peak prominence for nod detection.
+vision_nod_min_prominence: 5
+
+# ── Scoring weights (must sum to 1.0) ──
+vision_score_weight_eye_contact: 0.30
+vision_score_weight_stability: 0.20
+vision_score_weight_listening: 0.25
+vision_score_weight_expression: 0.15
+vision_score_weight_presence: 0.10
+
+
