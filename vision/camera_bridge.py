@@ -15,6 +15,7 @@ Environment variables:
 
 from __future__ import annotations
 
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 import pickle
 import socket
@@ -84,6 +85,47 @@ class BridgeCamera:
         self._connected = False
         logger.info("BridgeCamera released")
 
+    def start_mjpeg_server(self, port: int = 8765) -> None:
+        """Serve latest frame as MJPEG on http://localhost:{port}/video."""
+        bridge = self
+
+        class _Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args): pass  # silence access logs
+
+            def do_GET(self):
+                if self.path != "/video":
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type",
+                                 "multipart/x-mixed-replace; boundary=frame")
+                self.end_headers()
+                import cv2
+                import time
+                try:
+                    while True:
+                        with bridge._lock:
+                            frame = bridge._frame
+                        if frame is not None:
+                            _, buf = cv2.imencode(
+                                ".jpg", frame,
+                                [cv2.IMWRITE_JPEG_QUALITY, 60]
+                            )
+                            jpg = buf.tobytes()
+                            self.wfile.write(
+                                b"--frame\r\n"
+                                b"Content-Type: image/jpeg\r\n\r\n"
+                                + jpg + b"\r\n"
+                            )
+                        time.sleep(0.04)  # ~25 fps
+                except Exception:
+                    pass
+
+        server = HTTPServer(("0.0.0.0", port), _Handler)
+        t = threading.Thread(target=server.serve_forever, daemon=True)
+        t.start()
+        logger.info("MJPEG server started at http://localhost:%d/video", port)
+
     # ── Internal ─────────────────────────────────────────────────────────
 
     def _recv_loop(self) -> None:
@@ -119,9 +161,14 @@ class BridgeCamera:
                     data = self._recv_exactly(conn, size)
                     if data is None:
                         break
-                    frame: npt.NDArray[np.uint8] = pickle.loads(data)  # noqa: S301
-                    with self._lock:
-                        self._frame = frame
+                    
+                    import cv2
+                    buf = np.frombuffer(data, dtype=np.uint8)
+                    frame = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+                    
+                    if frame is not None:
+                        with self._lock:
+                            self._frame = frame
 
                 self._connected = False
                 conn.close()

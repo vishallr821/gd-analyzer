@@ -11,15 +11,17 @@ import pickle
 
 HOST = "127.0.0.1"
 PORT = 9877  # different port from audio (9876)
-FPS  = 15
+FPS  = 25
+WIDTH, HEIGHT = 320, 240
+JPEG_QUALITY = 55
 
 cap = cv2.VideoCapture(0)
 if not cap.isOpened():
     print("ERROR: Cannot open webcam")
     exit(1)
 
-cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+cap.set(cv2.CAP_PROP_FRAME_WIDTH, WIDTH)
+cap.set(cv2.CAP_PROP_FRAME_HEIGHT, HEIGHT)
 cap.set(cv2.CAP_PROP_FPS, FPS)
 
 print(f"Webcam opened: {int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))}x"
@@ -41,8 +43,9 @@ while True:
                 print("Webcam read failed")
                 break
 
-            # Serialize frame
-            data = pickle.dumps(frame)
+            # Encode frame as JPEG
+            _, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
+            data = buf.tobytes()
             size = len(data)
             sock.sendall(struct.pack(">I", size) + data)
 

@@ -48,6 +48,7 @@ The diarization engine uses pyannote.audio models hosted on HuggingFace:
 1. Create a token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens).
 2. **Accept the model license** at [pyannote/speaker-diarization-3.1](https://huggingface.co/pyannote/speaker-diarization-3.1).
 3. Also accept [pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0).
+4. Finally, accept the [community PLDA model](https://huggingface.co/pyannote/speaker-diarization-community-1).
 
 > ⚠️ **Both steps are required.** Without accepting the licenses, the model will fail to download.
 

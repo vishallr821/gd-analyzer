@@ -68,6 +68,10 @@ class CameraCapture:
 
                 bridge = BridgeCamera()
                 bridge.start()
+                try:
+                    bridge.start_mjpeg_server(port=8765)
+                except Exception as e:
+                    logger.warning("Could not start MJPEG server: %s", e)
                 # Give the bridge a moment to accept connections
                 time.sleep(1.0)
                 cap = bridge  # type: ignore[assignment]

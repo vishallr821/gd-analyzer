@@ -13,6 +13,8 @@ import streamlit as st
 from models.schemas import SessionState, Utterance
 
 # Import UI helpers
+from ui.components.camera_panel import render_camera_panel
+from ui.components.combined_scorecard import render_combined_scorecard
 from ui.components.scorecard_table import render_scorecard
 from ui.components.talk_time_chart import render_talk_time_chart
 from ui.components.transcript_view import render_transcript
@@ -313,11 +315,18 @@ with left_col:
 with center_col:
     render_transcript(st.session_state["utterances"], speaker_colors)
 
-# ── Right: Chart + Scorecard ─────────────────────────────────────────────────
+# ── Right: Chart + Combined Scorecard ────────────────────────────────────────
 
 with right_col:
+    # ── Camera panel (shown during active session only) ──────────────────────────
+    if st.session_state["is_recording"] and current_state.camera_available:
+        render_camera_panel(current_state)
+        st.markdown("<br>", unsafe_allow_html=True)
+        
     render_talk_time_chart(current_state.speaker_stats, speaker_colors)
-    render_scorecard(current_state.scorecard, speaker_colors)
+    render_combined_scorecard(current_state.scorecard, speaker_colors)
+
+
 
 # ── Post-session: download report ────────────────────────────────────────────
 
