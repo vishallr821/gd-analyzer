@@ -35,13 +35,14 @@ def render_camera_panel(state: SessionState) -> None:
         )
 
         # Compact metrics below tile
-        _render_compact_metrics(state.vision_metrics)
+        _render_compact_metrics(state)
 
     except Exception as exc:
         logger.debug("Camera panel error: %s", exc)
 
 
-def _render_compact_metrics(vision_metrics: dict[str, Any]) -> None:
+def _render_compact_metrics(state: SessionState) -> None:
+    vision_metrics = state.vision_metrics
     if not vision_metrics:
         st.markdown(
             "<div style='font-size:11px;color:#555;padding:4px;'>No faces detected</div>",
@@ -49,7 +50,19 @@ def _render_compact_metrics(vision_metrics: dict[str, Any]) -> None:
         )
         return
 
+    face_speaker_map = state.face_speaker_map
+    # Set of face IDs that are already mapped to a speaker ID
+    mapped_face_ids = {f"Face_{fid}" for fid in face_speaker_map.keys()}
+
     for speaker_id, vm in vision_metrics.items():
+        # If this is a "Face_X" entry, but it's already mapped to a real Speaker_A,
+        # we skip the Face_X card to avoid duplication.
+        if speaker_id.startswith("Face_") and speaker_id in mapped_face_ids:
+            # Check if the target speaker is ALSO in vision_metrics
+            target_speaker = face_speaker_map.get(int(speaker_id.replace("Face_", "")))
+            if target_speaker in vision_metrics:
+                continue
+
         try:
             if hasattr(vm, "eye_contact_pct"):
                 eye  = vm.eye_contact_pct
@@ -69,7 +82,16 @@ def _render_compact_metrics(vision_metrics: dict[str, Any]) -> None:
             # Color badge: green if speaker mapped, gray if face only
             is_mapped = not speaker_id.startswith("Face_")
             badge_color = "#22c55e" if is_mapped else "#6b7280"
-            label = speaker_id if is_mapped else f"🔍 {speaker_id} (unmapped)"
+            
+            # Use label (e.g. Face_0) if mapped, otherwise the ID
+            label = speaker_id
+            if speaker_id in state.speaker_stats:
+                stat_label = getattr(state.speaker_stats[speaker_id], "label", None)
+                if stat_label:
+                    label = stat_label
+            
+            if not is_mapped:
+                label = f"🔍 {speaker_id} (unmapped)"
 
             st.markdown(
                 f"""
@@ -81,7 +103,7 @@ def _render_compact_metrics(vision_metrics: dict[str, Any]) -> None:
                     font-size:11px;font-weight:600;padding:2px 8px;
                     border-radius:10px;'>{label}</span>
                     <span style='font-size:10px;color:#6b7280;'>
-                      {'🟢 Mapped to audio' if is_mapped else '⏳ Awaiting lip-sync…'}
+                      {'🔒 Locked Lip-Sync' if is_mapped else '⏳ Awaiting lip-sync…'}
                     </span>
                   </div>
                   <div style='display:flex;gap:12px;font-size:11px;color:#9ca3af;'>

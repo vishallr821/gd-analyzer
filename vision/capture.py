@@ -41,6 +41,7 @@ class CameraCapture:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._available = False
+        self._cap = None
 
     # ── Public API ───────────────────────────────────────────────────────
 
@@ -92,6 +93,7 @@ class CameraCapture:
             cap.release()
             return False
 
+        self._cap = cap
         self._available = True
         self._stop.clear()
         self._thread = threading.Thread(
@@ -115,6 +117,11 @@ class CameraCapture:
         """
         with self._lock:
             return self._frame.copy() if self._frame is not None else None
+
+    def update_face_snapshots(self, snapshots: list) -> None:
+        """Pass snapshots down to the underlying camera if supported."""
+        if self._cap is not None and hasattr(self._cap, 'update_face_snapshots'):
+            self._cap.update_face_snapshots(snapshots)
 
     def stop(self) -> None:
         """Signal the capture thread to stop and wait for it to finish."""

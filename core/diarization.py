@@ -218,6 +218,7 @@ class SpeakerDiarizer:
         audio: npt.NDArray[np.float32],
         sample_rate: int,
         offset_seconds: float = 0.0,
+        original_segments: list[dict[str, float]] | None = None,
     ) -> list[DiarizationSegment]:
         """Run speaker diarization on an audio array.
 
@@ -282,14 +283,53 @@ class SpeakerDiarizer:
             resolved_id = self._resolve_speaker_mfcc(seg, audio, sample_rate)
             resolved_segments.append(
                 DiarizationSegment(
-                    start=seg.start + offset_seconds,
-                    end=seg.end + offset_seconds,
+                    start=seg.start,
+                    end=seg.end,
                     speaker_id=resolved_id,
                 )
             )
 
-        # Merge again after ID resolution (different buffer labels may now be same speaker)
+        # Merge again after ID resolution
         resolved_segments = _merge_consecutive(resolved_segments)
+
+        # Build timestamp map from original segments
+        timestamp_map = []
+        if original_segments:
+            current_clean = 0.0
+            for seg in original_segments:
+                dur = seg["end"] - seg["start"]
+                timestamp_map.append({
+                    "clean_start": current_clean,
+                    "clean_end": current_clean + dur,
+                    "orig_start": seg["start"],
+                    "orig_end": seg["end"]
+                })
+                current_clean += dur
+
+        def remap(t: float) -> float:
+            if not timestamp_map:
+                return t
+            for m in timestamp_map:
+                if m["clean_start"] <= t <= m["clean_end"]:
+                    return m["orig_start"] + (t - m["clean_start"])
+            if t < timestamp_map[0]["clean_start"]:
+                return timestamp_map[0]["orig_start"]
+            return timestamp_map[-1]["orig_end"]
+
+        remapped_segments: list[DiarizationSegment] = []
+        for seg in resolved_segments:
+            remapped_segments.append(
+                DiarizationSegment(
+                    start=remap(seg.start) + offset_seconds,
+                    end=remap(seg.end) + offset_seconds,
+                    speaker_id=seg.speaker_id,
+                )
+            )
+
+        remapped_segments = _merge_consecutive(remapped_segments)
+
+        # Rename to match standard variable going downstream
+        resolved_segments = remapped_segments
 
         logger.info(
             "Diarization produced %d segments (%d unique speakers)",

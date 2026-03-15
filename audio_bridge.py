@@ -1,4 +1,4 @@
-﻿"""
+"""
 audio_bridge.py — Run this on Windows ONLY
 Streams mic audio to WSL2 via TCP socket.
 Keep this running whenever you use the GD Analyzer.
@@ -9,7 +9,8 @@ import struct
 import time
 
 SAMPLE_RATE = 16000
-CHUNK       = 1024
+CHUNK_MS    = 30
+CHUNK       = int(SAMPLE_RATE * CHUNK_MS / 1000) # 480 frames
 HOST        = "127.0.0.1"
 PORT        = 9876
 

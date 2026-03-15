@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 import streamlit.components.v1 as stc
 
-from models.schemas import Utterance
+from models.schemas import Utterance, SpeakerStats
 
 
 def _seconds_to_timestamp(seconds: float) -> str:
@@ -17,9 +17,17 @@ def _seconds_to_timestamp(seconds: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d}"
 
 
+SPEAKER_BADGE_COLORS = {
+    "Speaker_A": "#00c864",   # green
+    "Speaker_B": "#ff8c00",   # orange
+    "Speaker_C": "#c800c8",   # purple
+    "Speaker_D": "#00b4ff",   # blue
+}
+
 def render_transcript(
     utterances: list[Utterance],
-    speaker_colors: dict[str, str],
+    speaker_stats: dict[str, SpeakerStats] = {},
+    speaker_colors: dict[str, str] = SPEAKER_BADGE_COLORS,
 ) -> None:
     """Render the transcript as a scrollable, color-coded conversation.
 
@@ -42,42 +50,45 @@ def render_transcript(
     for utt in utterances:
         color = speaker_colors.get(utt.speaker_id, "#888888")
         timestamp = _seconds_to_timestamp(utt.start_time)
-        interrupt_bg = "background-color: rgba(255, 60, 60, 0.08);" if utt.is_interruption else ""
-        interrupt_icon = " ⚡" if utt.is_interruption else ""
+        
+        # Use label from stats if available (e.g. Face_0), fallback to speaker_id
+        display_label = utt.speaker_id
+        if utt.speaker_id in speaker_stats:
+            stat = speaker_stats[utt.speaker_id]
+            if getattr(stat, "label", None):
+                display_label = stat.label
+
+        badge_html = f"""
+        <span style="
+            display:inline-block;
+            background:{color};
+            color:white;
+            font-size:11px;
+            font-weight:600;
+            padding:2px 10px;
+            border-radius:12px;
+            margin-right:8px;
+            letter-spacing:0.5px;
+        ">{display_label}</span>
+        """
 
         row = f"""
         <div style="
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-            padding: 8px 12px;
-            margin-bottom: 2px;
-            border-radius: 6px;
-            {interrupt_bg}
-            font-family: 'Inter', 'Segoe UI', sans-serif;
+            display:flex;
+            align-items:flex-start;
+            padding:8px 12px;
+            margin-bottom:6px;
+            background:rgba(0,0,0,0.03);
+            border-radius:8px;
+            border-left:3px solid {color};
         ">
-            <span style="
-                background-color: {color};
-                color: #000;
-                padding: 2px 10px;
-                border-radius: 12px;
-                font-size: 0.75rem;
-                font-weight: 700;
-                white-space: nowrap;
-                min-width: 90px;
-                text-align: center;
-            ">{utt.speaker_id}{interrupt_icon}</span>
-            <span style="
-                color: #6b7d8e;
-                font-size: 0.75rem;
-                white-space: nowrap;
-                padding-top: 2px;
-            ">{timestamp}</span>
-            <span style="
-                color: #d0dde8;
-                font-size: 0.88rem;
-                line-height: 1.5;
-            ">{utt.text}</span>
+            <div style="min-width:110px;">{badge_html}</div>
+            <div style="flex:1;">
+                <span style="font-size:13px;color:#e2e8f0;">{utt.text}</span>
+                <span style="font-size:11px;color:#64748b;margin-left:8px;">
+                    {utt.start_time:.1f}s
+                </span>
+            </div>
         </div>
         """
         rows_html.append(row)

@@ -13,20 +13,25 @@ sample_rate: 16000
 # Valid values: 10, 20, or 30.
 chunk_duration_ms: 30
 
-# VAD aggressiveness level (0 = least aggressive, 3 = most).
-# Higher values filter out more non-speech frames.
-vad_aggressiveness: 1
+# ─────────────────────────────────────────────────────────────────
+# SILERO VAD (Voice Activity Detection)
+# ─────────────────────────────────────────────────────────────────
+# Threshold for speech detection (0.0 to 1.0)
+silero_vad_threshold: 0.3
+silero_min_speech_ms: 250
+silero_min_silence_ms: 300
+silero_speech_pad_ms: 400
 
 # ─────────────────────────────────────────────────────────────────
 # DIARIZATION
 # ─────────────────────────────────────────────────────────────────
 # Seconds of audio accumulated before running speaker diarization.
 # Whisper needs ~25s of context for coherent transcription.
-diarization_batch_seconds: 25
+diarization_batch_seconds: 30
 
 # Fixed overlap in seconds between consecutive audio buffers.
 # Prevents word-boundary drops at buffer seams.
-buffer_overlap_seconds: 3
+buffer_overlap_seconds: 5
 
 # pyannote pipeline model name (HuggingFace ID).
 diarization_model_name: "pyannote/speaker-diarization-3.1"
@@ -34,7 +39,7 @@ diarization_model_name: "pyannote/speaker-diarization-3.1"
 # Speaker count bounds used by the diarization pipeline.
 # max_speakers must be high enough to detect all participants.
 max_speakers: 8
-min_speakers: 2
+min_speakers: 1
 
 # Minimum cosine similarity (0.0 - 1.0) required to merge speakers
 # across different audio buffers. Lower values = more lenient merging.

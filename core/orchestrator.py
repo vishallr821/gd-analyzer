@@ -31,11 +31,8 @@ import numpy as np
 from analysis.llm_client import LLMClient
 from analysis.prompt_builder import PromptBuilder
 from analysis.scorer import ResponseParser, merge_vision_scores
-from core.aligner import TranscriptAligner
 from core.audio_capture import AudioCapture
-from core.diarization import SpeakerDiarizer
-from core.transcription import WhisperTranscriber
-from core.vad import VoiceActivityDetector
+from core.scraibe_pipeline import ScrAIbePipeline
 from models.schemas import (
     ScorecardBatch,
     SessionState,
@@ -87,10 +84,7 @@ class SessionOrchestrator:
 
         # ── Pipeline components (DI) ─────────────────────────────────────
         self._audio_capture = AudioCapture(settings)
-        self._vad = VoiceActivityDetector()
-        self._diarizer = SpeakerDiarizer(settings)
-        self._transcriber = WhisperTranscriber(settings)
-        self._aligner = TranscriptAligner()
+        self._scraibe_pipeline = ScrAIbePipeline(settings)
         self._llm_client = LLMClient(settings)
         self._prompt_builder = PromptBuilder()
         self._response_parser = ResponseParser()
@@ -148,7 +142,9 @@ class SessionOrchestrator:
         self._audio_queue: queue.Queue[list[bytes] | None] = queue.Queue()
         self._utterance_queue: queue.Queue[list[Utterance] | None] = queue.Queue()
 
-        # ── Threads ──────────────────────────────────────────────────────
+        # Initialize subcomponents
+        from core.vad_silero import SileroVAD
+        self._silero_vad = SileroVAD()
         self._audio_thread: threading.Thread | None = None
         self._diarization_thread: threading.Thread | None = None
         self._analysis_thread: threading.Thread | None = None
@@ -197,25 +193,23 @@ class SessionOrchestrator:
 
         # ── Load models with clear error messages ────────────────────────
         try:
-            self._diarizer.load_model()
+            self._silero_vad.load_model()
         except Exception as exc:
-            self._set_error(f"Diarization model failed to load: {exc}")
-            raise RuntimeError(
-                "Failed to load pyannote diarization model. "
-                "Ensure HF_TOKEN is set correctly in .env and you have "
-                "accepted BOTH model licenses AND the community one at:\n"
-                "1. https://huggingface.co/pyannote/speaker-diarization-3.1\n"
-                "2. https://huggingface.co/pyannote/segmentation-3.0\n"
-                "3. https://huggingface.co/pyannote/speaker-diarization-community-1"
-            ) from exc
+            self._set_error(f"Silero VAD model failed to load: {exc}")
+            raise RuntimeError(f"Failed to load Silero VAD model: {exc}") from exc
 
         try:
-            self._transcriber.load_model()
+            self._scraibe_pipeline.load_models()
         except Exception as exc:
-            self._set_error(f"Transcription model failed to load: {exc}")
+            self._set_error(f"ScrAIbe pipeline models failed to load: {exc}")
             raise RuntimeError(
-                f"Failed to load Whisper model "
-                f"({self._settings.WHISPER_MODEL_SIZE}): {exc}"
+                "Failed to load ScrAIbe pipeline models "
+                "(Pyannote diarization + Google Cloud Speech API). "
+                "Ensure HF_TOKEN is set correctly in .env and you have "
+                "accepted the model licenses at:\n"
+                "1. https://huggingface.co/pyannote/speaker-diarization-3.1\n"
+                "2. https://huggingface.co/pyannote/segmentation-3.0\n"
+                f"Error: {exc}"
             ) from exc
 
         try:
@@ -382,14 +376,14 @@ class SessionOrchestrator:
         tail_buffer: collections.deque[bytes] = collections.deque(maxlen=overlap_chunks)
 
         def on_audio_chunk(pcm_bytes: bytes) -> None:
-            """Callback invoked by AudioCapture for each chunk.
-
-            Collects ALL frames — no per-frame VAD filtering.
-            """
-            validated = VoiceActivityDetector.validate_frame(
-                pcm_bytes, sample_rate, chunk_duration_ms
-            )
-            frame_buffer.append(validated)
+            """Callback invoked by AudioCapture for each chunk."""
+            # Simple validation: pad if too short
+            expected_len = frames_per_chunk * 2 # 16-bit
+            if len(pcm_bytes) < expected_len:
+                pcm_bytes += b'\x00' * (expected_len - len(pcm_bytes))
+            elif len(pcm_bytes) > expected_len:
+                pcm_bytes = pcm_bytes[:expected_len]
+            frame_buffer.append(pcm_bytes)
 
         try:
             self._audio_capture.start_stream(on_audio_chunk)
@@ -398,16 +392,6 @@ class SessionOrchestrator:
                 if len(frame_buffer) >= chunks_per_buffer:
                     # Grab the current batch
                     batch = frame_buffer[:chunks_per_buffer]
-
-                    # VAD buffer-level gate: skip if < 15% speech
-                    ratio = self._vad.speech_ratio(batch, sample_rate)
-                    if ratio < min_speech_ratio:
-                        logger.debug(
-                            "Skipping buffer — speech ratio %.1f%% (below %.0f%% threshold)",
-                            ratio * 100, min_speech_ratio * 100,
-                        )
-                        del frame_buffer[:chunks_per_buffer]
-                        continue
 
                     # Prepend overlap from previous buffer
                     buffer_frames = list(tail_buffer) + batch
@@ -462,56 +446,45 @@ class SessionOrchestrator:
                 try:
                     audio_array = self._pcm_frames_to_float32(buffer_frames)
 
-                    # ── SILENCE GATE ──────────────────────────────────────────────
-                    rms = np.sqrt(np.mean(audio_array.astype(np.float32) ** 2))
-                    if rms < 0.002:
-                        logger.debug("Buffer RMS=%.5f — skipping silent buffer", rms)
-                        # Advance global offset by the skipped duration (minus overlap)
+                    # 1. Silero VAD — find speech segments
+                    segments = self._silero_vad.get_speech_segments(
+                        audio_array,
+                        sample_rate=sample_rate,
+                        threshold=self._settings.SILERO_VAD_THRESHOLD,
+                        min_speech_duration_ms=self._settings.SILERO_MIN_SPEECH_MS,
+                        min_silence_duration_ms=self._settings.SILERO_MIN_SILENCE_MS,
+                        speech_pad_ms=self._settings.SILERO_SPEECH_PAD_MS,
+                    )
+                    
+                    if not segments:
+                        logger.debug("No speech detected in buffer — skipping")
+                        # Advance global offset by total buffer minus overlap
                         buffer_duration = len(audio_array) / sample_rate
                         new_audio_duration = buffer_duration - overlap_seconds
                         self._global_buffer_offset += max(0.0, new_audio_duration)
                         continue
 
-                    # ── DURATION GATE ─────────────────────────────────────────────
-                    duration = len(audio_array) / sample_rate
-                    if duration < 3.0:
-                        logger.debug("Buffer too short (%.1fs) — skipping", duration)
-                        buffer_duration = len(audio_array) / sample_rate
-                        new_audio_duration = buffer_duration - overlap_seconds
-                        self._global_buffer_offset += max(0.0, new_audio_duration)
-                        continue
+                    # 2. Extract clean audio + timestamp map
+                    clean_audio, timestamp_map = self._silero_vad.get_clean_audio(
+                        audio_array, segments, sample_rate=sample_rate
+                    )
 
-                    # Compute the global offset for this buffer.
+                    # 3. ScrAIbe pipeline: diarize first → transcribe per segment
                     current_offset = self._global_buffer_offset
 
-                    # ── PROCEED WITH DIARIZATION + TRANSCRIPTION ──────────────────
-                    diar_segments = self._diarizer.diarize(
-                        audio_array, sample_rate,
+                    utterances = self._scraibe_pipeline.process_buffer(
+                        clean_audio,
+                        sample_rate=sample_rate,
                         offset_seconds=current_offset,
+                        original_segments=segments,
                     )
-                    
-                    if not diar_segments:
-                        logger.debug("No diarization segments returned — skipping Whisper")
-                        # Advance global offset by the duration
+
+                    if not utterances:
+                        logger.debug("ScrAIbe pipeline returned no utterances")
                         buffer_duration = len(audio_array) / sample_rate
                         new_audio_duration = buffer_duration - overlap_seconds
                         self._global_buffer_offset += max(0.0, new_audio_duration)
                         continue
-
-                    trans_segments = self._transcriber.transcribe(
-                        audio_array, sample_rate,
-                        offset_seconds=current_offset,
-                    )
-                    
-                    if not trans_segments:
-                        logger.debug("Whisper returned no segments")
-                        # Advance global offset
-                        buffer_duration = len(audio_array) / sample_rate
-                        new_audio_duration = buffer_duration - overlap_seconds
-                        self._global_buffer_offset += max(0.0, new_audio_duration)
-                        continue
-
-                    utterances = self._aligner.align(diar_segments, trans_segments)
 
                     # Deduplicate cross-buffer overlap
                     utterances = self._deduplicate_utterances(utterances)
@@ -520,31 +493,41 @@ class SessionOrchestrator:
                         with self._state_lock:
                             if self._state is not None:
                                 self._state.utterances.extend(utterances)
+                                # Initialize stats keys immediately for UI and Mapping
+                                for utt in utterances:
+                                    if utt.speaker_id not in self._state.speaker_stats:
+                                        self._state.speaker_stats[utt.speaker_id] = SpeakerStats(
+                                            speaker_id=utt.speaker_id
+                                        )
                         self._utterance_queue.put(utterances)
 
                         # Feed audio energy to speaker-face mapper (Thread 4)
                         if self._speaker_mapper is not None:
                             try:
                                 from vision.speaker_mapper import SpeakerFaceMapper
-
                                 mapper: SpeakerFaceMapper = self._speaker_mapper  # type: ignore[assignment]
                                 for utt in utterances:
-                                    # Compute RMS for the utterance's audio segment
                                     local_start = utt.start_time - current_offset
                                     local_end = utt.end_time - current_offset
                                     s_idx = max(0, int(local_start * sample_rate))
                                     e_idx = min(len(audio_array), int(local_end * sample_rate))
                                     if e_idx > s_idx:
-                                        seg = audio_array[s_idx:e_idx]
-                                        utt_rms = float(np.sqrt(np.mean(seg ** 2)))
-                                        mapper.add_audio_energy(
-                                            utt.speaker_id, utt.start_time, utt_rms,
-                                        )
+                                        seg_audio = audio_array[s_idx:e_idx]
+                                        
+                                        # Compute RMS over 0.1s chunks (10Hz) for correlation
+                                        chunk_size = int(0.1 * sample_rate)
+                                        for i in range(0, len(seg_audio), chunk_size):
+                                            chunk = seg_audio[i:i + chunk_size]
+                                            t_chunk = utt.start_time + (i / sample_rate)
+                                            if len(chunk) > 0:
+                                                chunk_rms = float(np.sqrt(np.mean(chunk ** 2)))
+                                                mapper.add_audio_energy(
+                                                    utt.speaker_id, t_chunk, chunk_rms,
+                                                )
                             except Exception as exc:
                                 logger.debug("Speaker mapper audio feed error: %s", exc)
 
-                    # Advance global offset by the new audio duration
-                    # (total buffer minus overlap)
+                    # Advance global offset
                     buffer_duration = len(audio_array) / sample_rate
                     new_audio_duration = buffer_duration - overlap_seconds
                     self._global_buffer_offset += max(0.0, new_audio_duration)
@@ -555,7 +538,6 @@ class SessionOrchestrator:
                         len(buffer_frames),
                         exc,
                     )
-                    # Continue processing — do not crash the thread
 
         except Exception as exc:
             msg = f"Diarization thread fatal error: {exc}"
@@ -895,6 +877,17 @@ class SessionOrchestrator:
                 snapshots = tracker.process_frame(frame, timestamp)
                 frame_count += 1
 
+                # ── Apply mapping and push to BridgeCamera ────────────────
+                with self._state_lock:
+                    face_map = self._state.face_speaker_map.copy() if self._state else {}
+                
+                for snap in snapshots:
+                    if snap.face_id in face_map:
+                        snap.speaker_id = face_map[snap.face_id]
+
+                if hasattr(self._camera, 'update_face_snapshots'):
+                    self._camera.update_face_snapshots(snapshots)
+
                 # ── Feed mouth data to speaker-face mapper ────────────────
                 if self._speaker_mapper is not None:
                     try:
@@ -912,6 +905,18 @@ class SessionOrchestrator:
                                 with self._state_lock:
                                     if self._state is not None:
                                         self._state.face_speaker_map = new_map
+                                        # Update speaker labels in stats for transcript/scorecard
+                                        for f_id, s_id in new_map.items():
+                                            if s_id in self._state.speaker_stats:
+                                                self._state.speaker_stats[s_id].label = f"Face_{f_id}"
+                                        
+                                        # Also rename metrics entries to keep data history
+                                        if self._metrics_extractor:
+                                            ex: VisionMetricsExtractor = self._metrics_extractor # type: ignore
+                                            for f_id, s_id in new_map.items():
+                                                ex.rename_speaker(f"Face_{f_id}", s_id)
+
+                                        logger.info("Confirmed Mapping: %s", new_map)
                     except Exception as exc:
                         logger.debug("Speaker mapper vision feed error: %s", exc)
 
@@ -930,17 +935,26 @@ class SessionOrchestrator:
 
                         for snap in snapshots:
                             speaker_id = face_map.get(snap.face_id)
-                            if speaker_id is None:
-                                # Before lip-sync mapping, use most recent speaker
-                                utts = list(self._state.utterances[-3:]) if self._state else []
-                                speaker_id = utts[-1].speaker_id if utts else f"Face_{snap.face_id}"
-                            # Check if this speaker is currently talking
+                            display_name = f"Face_{snap.face_id}"
+                            
+                            if speaker_id:
+                                # If mapped, we want the label (e.g. Face_0) but also know it is Speaker_A
+                                snap.speaker_id = speaker_id
+                                if speaker_id in self._state.speaker_stats:
+                                    display_name = getattr(self._state.speaker_stats[speaker_id], "label", f"Face_{snap.face_id}")
+                            else:
+                                snap.speaker_id = f"Face_{snap.face_id}"
+                            
+                            snap.display_name = display_name
+                            
+                            # Check if this speaker is currently talking (for listening metrics)
+                            target_id = snap.speaker_id
                             is_speaking = any(
-                                u.speaker_id == speaker_id
+                                u.speaker_id == target_id
                                 and abs(u.end_time - snap.timestamp) < 2.0
                                 for u in recent_utts
                             )
-                            extractor.update(snap, speaker_id, is_speaking)
+                            extractor.update(snap, target_id, is_speaking)
 
                         # Sync metrics to SessionState every ~2 seconds
                         metrics_sync_interval = max(1, self._settings.VISION_FPS * 2)

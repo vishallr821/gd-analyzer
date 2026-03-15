@@ -56,14 +56,7 @@ def test_smoke_end_to_end(mock_settings: Settings, tmp_path: Path) -> None:
         for _ in range(100):
             callback(fake_chunk)
 
-    # 2. We mock diarization and transcription to produce 1 utterance per batch
-    mock_diarize = MagicMock(return_value=[{"speaker": "SPEAKER_00", "start": 0.0, "end": 1.0}])
-    mock_transcribe = MagicMock(return_value=[{"start": 0.0, "end": 1.0, "text": "Hello world this is a test"}])
-    mock_align = MagicMock(return_value=[
-        Utterance(speaker_id="SPEAKER_00", start_time=0.0, end_time=1.0, text="Hello world this is a test")
-    ])
-
-    # 3. We mock the LLM Client to return a valid JSON scorecard
+    # 2. We mock the LLM Client to return a valid JSON scorecard
     fake_llm_response = json.dumps({
         "speakers": [
             {
@@ -90,27 +83,18 @@ def test_smoke_end_to_end(mock_settings: Settings, tmp_path: Path) -> None:
 
     # 4. Patch everything inside the orchestrator
     with patch("core.orchestrator.AudioCapture") as MockCapture, \
-         patch("core.orchestrator.VoiceActivityDetector") as MockVAD, \
-         patch("core.orchestrator.SpeakerDiarizer") as MockDiarizer, \
-         patch("core.orchestrator.WhisperTranscriber") as MockTranscriber, \
-         patch("core.orchestrator.TranscriptAligner") as MockAligner, \
+         patch("core.orchestrator.ScrAIbePipeline") as MockPipeline, \
          patch("core.orchestrator.LLMClient") as MockLLM:
 
         # Setup Mocks
         capture_inst = MockCapture.return_value
         capture_inst.start_stream.side_effect = mock_start_stream
 
-        vad_inst = MockVAD.return_value
-        vad_inst.is_speech.return_value = True
-
-        diarizer_inst = MockDiarizer.return_value
-        diarizer_inst.diarize.side_effect = mock_diarize
-
-        transcriber_inst = MockTranscriber.return_value
-        transcriber_inst.transcribe.side_effect = mock_transcribe
-
-        aligner_inst = MockAligner.return_value
-        aligner_inst.align.side_effect = mock_align
+        # ScrAIbe pipeline mock — returns utterances directly
+        pipeline_inst = MockPipeline.return_value
+        pipeline_inst.process_buffer.return_value = [
+            Utterance(speaker_id="SPEAKER_00", start_time=0.0, end_time=1.0, text="Hello world this is a test")
+        ]
 
         llm_inst = MockLLM.return_value
         llm_inst.complete.side_effect = mock_llm_complete
@@ -153,3 +137,4 @@ def test_smoke_end_to_end(mock_settings: Settings, tmp_path: Path) -> None:
         assert data["session_id"] == session_id
         assert "full_transcript" in data
         assert "speaker_stats" in data
+

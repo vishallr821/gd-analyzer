@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from models.schemas import ScorecardBatch
+from models.schemas import ScorecardBatch, SpeakerStats
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -76,6 +76,7 @@ def _metric_bar(label: str, value: float, max_val: float = 10.0) -> str:
 def render_combined_scorecard(
     scorecard: ScorecardBatch | None,
     colors: dict[str, str] | None = None,
+    speaker_stats: dict[str, SpeakerStats] = {},
 ) -> None:
     """Render the combined audio + vision scorecard.
 
@@ -99,12 +100,19 @@ def render_combined_scorecard(
         for spk in scorecard.speakers:
             spk_color = colors.get(spk.speaker_id, "#8899aa")
 
+            # Use label from stats if available (e.g. Face_0)
+            name = spk.display_name
+            if spk.speaker_id in speaker_stats:
+                stat = speaker_stats[spk.speaker_id]
+                if getattr(stat, "label", None):
+                    name = stat.label
+
             # ── Speaker header ────────────────────────────────────────────
             st.markdown(
                 f'<div style="display:flex;align-items:center;gap:10px;margin:16px 0 8px 0;">'
                 f'<span style="background:{spk_color};color:#000;padding:3px 12px;'
                 f'border-radius:12px;font-size:0.8rem;font-weight:700;">'
-                f'{spk.display_name}</span></div>',
+                f'{name}</span></div>',
                 unsafe_allow_html=True,
             )
 

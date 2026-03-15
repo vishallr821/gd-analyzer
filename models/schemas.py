@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import enum
+import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -241,6 +242,14 @@ class Settings(BaseSettings):
     # ── Secrets (from .env only) ──
     HF_TOKEN: str = Field(..., description="HuggingFace API token for pyannote models")
     LLM_API_KEY: str = Field(..., description="API key for the configured LLM provider")
+    GEMINI_API_KEY: str = Field(
+        default="",
+        description="Deprecated (was used for Gemini). See GOOGLE_APPLICATION_CREDENTIALS.",
+    )
+    GOOGLE_APPLICATION_CREDENTIALS: str = Field(
+        default="",
+        description="Path to Google Cloud Service Account JSON key for Speech-to-Text",
+    )
 
     # ── Provider selection ──
     LLM_PROVIDER: LLMProvider = Field(
@@ -248,8 +257,11 @@ class Settings(BaseSettings):
         description="LLM backend: openai | grok | local",
     )
 
-    # ── Audio / pipeline tuning ──
     WHISPER_MODEL_SIZE: str = Field(default="base")
+    TRANSCRIPTION_LANGUAGE: str = Field(
+        default="en",
+        description="Two-letter language code for Whisper transcription",
+    )
     SAMPLE_RATE: int = Field(default=16000, gt=0)
     CHUNK_DURATION_MS: int = Field(default=30, gt=0)
     DIARIZATION_BATCH_SECONDS: int = Field(default=25, gt=0)
@@ -258,6 +270,12 @@ class Settings(BaseSettings):
     MAX_SPEAKERS: int = Field(default=8, ge=1)
     SPEAKER_REGISTRY_SIMILARITY_THRESHOLD: float = Field(default=0.60, ge=0.0, le=1.0)
     LLM_BATCH_WORD_COUNT: int = Field(default=300, gt=0)
+    
+    # ── Silero VAD ──
+    SILERO_VAD_THRESHOLD: float = Field(default=0.3)
+    SILERO_MIN_SPEECH_MS: int = Field(default=250)
+    SILERO_MIN_SILENCE_MS: int = Field(default=300)
+    SILERO_SPEECH_PAD_MS: int = Field(default=400)
 
     # ── Vision (Thread 4) ──
     VISION_ENABLED: bool = Field(default=True)
@@ -287,8 +305,10 @@ class Settings(BaseSettings):
     def _inject_yaml_defaults(cls, values: dict[str, Any]) -> dict[str, Any]:
         """Merge YAML defaults beneath env / .env values."""
         yaml_defaults = _load_yaml_defaults(_SETTINGS_YAML)
+        env_keys = {k.upper() for k in os.environ}
         for key, val in yaml_defaults.items():
             upper_key = key.upper()
-            if upper_key not in values or values[upper_key] is None:
+            # Only skip if explicitly set via environment variable or .env
+            if upper_key not in env_keys:
                 values[upper_key] = val
         return values

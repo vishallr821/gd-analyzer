@@ -53,6 +53,10 @@ class FaceSnapshot:
     eye_openness_right: float
     landmarks: list[tuple[float, float, float]]
     timestamp: float
+    mouth_open_ratio: float = 0.0
+    is_speaking: bool = False
+    speaker_id: str | None = None
+    display_name: str | None = None
 
 
 @dataclasses.dataclass

@@ -36,11 +36,13 @@ class TranscriptAligner:
         self,
         diarization: list[DiarizationSegment],
         transcription: list[TranscriptSegment],
+        visual_speaking_map: dict[str, bool] | None = None,
     ) -> list[Utterance]:
         """Align diarization and transcription segments by timestamp overlap.
 
         Uses word-level timestamps for alignment when available; falls back
-        to segment-level timestamps if ``words`` is empty.
+        to segment-level timestamps if ``words`` is empty. Resolves diarization
+        overlaps if ``visual_speaking_map`` identifies an active speaker.
 
         Args:
             diarization: Speaker-labelled time segments from the diarizer.
@@ -55,7 +57,7 @@ class TranscriptAligner:
         for segment in transcription:
             if not segment.words:
                 # Fall back to segment-level overlap
-                speaker = self._find_speaker_by_overlap(segment, diarization)
+                speaker = self._find_speaker_by_overlap(segment, diarization, visual_speaking_map)
                 utterances.append(self._make_utterance(segment, speaker))
                 continue
 
@@ -63,7 +65,9 @@ class TranscriptAligner:
             word_speakers: list[str] = []
             for word in segment.words:
                 word_mid = (word.start + word.end) / 2.0
-                speaker = self._find_speaker_at_time(word_mid, diarization)
+                speaker = self._find_speaker_at_time(
+                    word_mid, diarization, visual_speaking_map
+                )
                 word_speakers.append(speaker)
 
             # Group consecutive words by speaker → split segment if needed
@@ -130,7 +134,10 @@ class TranscriptAligner:
         )
 
     def _find_speaker_by_overlap(
-        self, tseg: TranscriptSegment, diarization: list[DiarizationSegment]
+        self, 
+        tseg: TranscriptSegment, 
+        diarization: list[DiarizationSegment],
+        visual_speaking_map: dict[str, bool] | None = None,
     ) -> str:
         """Find the diarization segment with the most overlap with the TranscriptSegment."""
         best_speaker = _UNKNOWN_SPEAKER
@@ -142,20 +149,44 @@ class TranscriptAligner:
             overlap = max(0.0, overlap_end - overlap_start)
 
             if overlap > best_overlap:
-                best_overlap = overlap
-                best_speaker = dseg.speaker_id
+                # If visual map exists, prioritize visually active speakers in overlaps
+                if visual_speaking_map and visual_speaking_map.get(dseg.speaker_id, False):
+                    # Give a boost to visually active speakers
+                    overlap *= 10.0
+                
+                if overlap > best_overlap:
+                    best_overlap = overlap
+                    best_speaker = dseg.speaker_id
 
         return best_speaker
 
-    def _find_speaker_at_time(self, t: float, segments: list[DiarizationSegment]) -> str:
-        """Find the speaker active precisely at timestamp t, or the nearest one."""
+    def _find_speaker_at_time(
+        self,
+        t: float,
+        segments: list[DiarizationSegment],
+        visual_speaking_map: dict[str, bool] | None,
+    ) -> str:
+        """Find the speaker active precisely at timestamp t, or the nearest one.
+        Resolves overlaps using `visual_speaking_map` if provided.
+        """
         if not segments:
             return _UNKNOWN_SPEAKER
 
-        for seg in segments:
-            if seg.start <= t <= seg.end:
-                return seg.speaker_id
+        overlapping = [seg for seg in segments if seg.start <= t <= seg.end]
         
+        if len(overlapping) == 1:
+            return overlapping[0].speaker_id
+        elif len(overlapping) > 1:
+            # Tie breaker: Visual VAD via mouth-open ratio
+            if visual_speaking_map:
+                for seg in overlapping:
+                    if visual_speaking_map.get(seg.speaker_id, False):
+                        logger.info(f"Visual VAD resolved overlap: {seg.speaker_id} confirmed speaking")
+                        return seg.speaker_id
+
+            # Fallback to the speaker with the longest segment
+            return max(overlapping, key=lambda s: s.end - s.start).speaker_id
+
         # t falls in a gap — assign to nearest segment
         nearest = min(segments, key=lambda s: min(abs(s.start - t), abs(s.end - t)))
         return nearest.speaker_id

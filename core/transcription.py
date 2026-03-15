@@ -141,6 +141,7 @@ class WhisperTranscriber:
         sample_rate: int,
         language: str = "en",
         offset_seconds: float = 0.0,
+        timestamp_map: list[dict[str, float]] | None = None,
     ) -> list[TranscriptSegment]:
         """Transcribe an audio array to text segments with word-level timestamps.
 
@@ -180,10 +181,19 @@ class WhisperTranscriber:
             language=language,
             beam_size=5,
             condition_on_previous_text=False,
-            no_speech_threshold=0.6,
-            vad_filter=True,
+            no_speech_threshold=0.3,
             word_timestamps=True,
         )
+
+        def remap(t: float) -> float:
+            if not timestamp_map:
+                return t
+            for m in timestamp_map:
+                if m["clean_start"] <= t <= m["clean_end"]:
+                    return m["orig_start"] + (t - m["clean_start"])
+            if t < timestamp_map[0]["clean_start"]:
+                return timestamp_map[0]["orig_start"]
+            return timestamp_map[-1]["orig_end"]
 
         results: list[TranscriptSegment] = []
         for seg in segments_iter:
@@ -204,16 +214,16 @@ class WhisperTranscriber:
                     word_timings.append(
                         WordTiming(
                             word=w.word.strip(),
-                            start=w.start + offset_seconds,
-                            end=w.end + offset_seconds,
+                            start=remap(w.start) + offset_seconds,
+                            end=remap(w.end) + offset_seconds,
                             probability=w.probability,
                         )
                     )
 
             results.append(
                 TranscriptSegment(
-                    start=seg.start + offset_seconds,
-                    end=seg.end + offset_seconds,
+                    start=remap(seg.start) + offset_seconds,
+                    end=remap(seg.end) + offset_seconds,
                     text=text,
                     confidence=confidence,
                     words=word_timings,

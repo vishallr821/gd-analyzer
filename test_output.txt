@@ -1,0 +1,35 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.13.2, pytest-9.0.2, pluggy-1.6.0
+rootdir: C:\Vishal-Project\Claude-GD\gd_analyzer
+configfile: pyproject.toml
+plugins: anyio-4.12.1
+collected 1 item
+
+tests\test_smoke.py F                                                    [100%]
+
+================================== FAILURES ===================================
+____________________________ test_smoke_end_to_end ____________________________
+tests\test_smoke.py:105: in test_smoke_end_to_end
+    orch = SessionOrchestrator(mock_settings)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core\orchestrator.py:146: in __init__
+    from core.vad_silero import SileroVAD
+core\vad_silero.py:7: in <module>
+    from silero_vad import get_speech_timestamps, load_silero_vad
+venv\Lib\site-packages\silero_vad\__init__.py:7: in <module>
+    from silero_vad.model import load_silero_vad
+venv\Lib\site-packages\silero_vad\model.py:1: in <module>
+    from .utils_vad import init_jit_model, OnnxWrapper
+venv\Lib\site-packages\silero_vad\utils_vad.py:2: in <module>
+    import torchaudio
+venv\Lib\site-packages\torchaudio\__init__.py:7: in <module>
+    from . import _extension  # noqa  # usort: skip
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+venv\Lib\site-packages\torchaudio\_extension\__init__.py:5: in <module>
+    from torchaudio._internal.module_utils import fail_with_message, is_module_available, no_op
+venv\Lib\site-packages\torchaudio\_internal\__init__.py:4: in <module>
+    from torch.hub import download_url_to_file, load_state_dict_from_url
+E   ModuleNotFoundError: No module named 'torch.hub'; 'torch' is not a package
+=========================== short test summary info ===========================
+FAILED tests/test_smoke.py::test_smoke_end_to_end - ModuleNotFoundError: No m...
+============================== 1 failed in 0.26s ==============================

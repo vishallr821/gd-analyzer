@@ -5,6 +5,10 @@ Main entry point.  Run with:  ``streamlit run ui/app.py``
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 import time
 from datetime import datetime
 
@@ -156,6 +160,12 @@ def _render_speaker_sidebar(
     for sid, stats in state.speaker_stats.items():
         color = colors.get(sid, "#888")
         is_current = "★ " if sid == latest_speaker and state.status == "recording" else ""
+        
+        # Use label if available
+        name = sid
+        if getattr(stats, "label", None):
+            name = stats.label
+
         words = stats.total_words
         turns = stats.turn_count
         dur = f"{stats.total_duration_seconds:.1f}s"
@@ -164,7 +174,7 @@ def _render_speaker_sidebar(
             f"""<div class="speaker-card">
                 <div class="speaker-dot" style="background-color:{color};"></div>
                 <div>
-                    <div style="font-weight:600;color:{color};">{is_current}{sid}</div>
+                    <div style="font-weight:600;color:{color};">{is_current}{name}</div>
                     <div style="font-size:0.75rem;color:#6b7d8e;">
                         {words} words · {turns} turns · {dur}
                     </div>
@@ -313,7 +323,7 @@ with left_col:
 # ── Center: Transcript ───────────────────────────────────────────────────────
 
 with center_col:
-    render_transcript(st.session_state["utterances"], speaker_colors)
+    render_transcript(st.session_state["utterances"], current_state.speaker_stats, speaker_colors)
 
 # ── Right: Chart + Combined Scorecard ────────────────────────────────────────
 
@@ -324,7 +334,7 @@ with right_col:
         st.markdown("<br>", unsafe_allow_html=True)
         
     render_talk_time_chart(current_state.speaker_stats, speaker_colors)
-    render_combined_scorecard(current_state.scorecard, speaker_colors)
+    render_combined_scorecard(current_state.scorecard, speaker_colors, current_state.speaker_stats)
 
 
 

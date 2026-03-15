@@ -152,8 +152,9 @@ class FaceTracker:
                 # Face height as fraction of frame height (for normalisation)
                 face_h_ratio = bbox[3] / h + 1e-6
 
-                # Mouth openness: landmarks 13 (upper lip) → 14 (lower lip)
-                mouth_open = abs(lm[13].y - lm[14].y) / face_h_ratio
+                # Mouth openness via visual VAD metric
+                mouth_ratio = self._compute_mouth_open_ratio(lm, h, w)
+                is_speaking = mouth_ratio > 0.04
 
                 # Eye openness: 159/145 (left), 386/374 (right)
                 eye_l = abs(lm[159].y - lm[145].y) / face_h_ratio
@@ -164,7 +165,9 @@ class FaceTracker:
                         face_id=face_id,
                         bbox=bbox,
                         head_pose=head_pose,
-                        mouth_openness=float(np.clip(mouth_open, 0.0, 1.0)),
+                        mouth_openness=float(np.clip(mouth_ratio, 0.0, 1.0)),
+                        mouth_open_ratio=mouth_ratio,
+                        is_speaking=is_speaking,
                         eye_openness_left=float(np.clip(eye_l, 0.0, 1.0)),
                         eye_openness_right=float(np.clip(eye_r, 0.0, 1.0)),
                         landmarks=landmarks_px,
@@ -200,21 +203,32 @@ class FaceTracker:
 
         for snap in snapshots:
             x, y, w, h = snap.bbox
-            speaker_id = face_speaker_map.get(snap.face_id, f"Face_{snap.face_id}")
-            color = speaker_colors.get(speaker_id, (128, 128, 128))
+            speaker_id = face_speaker_map.get(snap.face_id) or "unknown"
+            snap.speaker_id = speaker_id  # Update the snapshot directly for downstream
+            
+            color = speaker_colors.get(speaker_id, (120, 120, 120))
+            is_speaking = getattr(snap, "is_speaking", False)
 
             # Bounding box
-            cv2.rectangle(annotated, (x, y), (x + w, y + h), color, 2)
+            thickness = 3 if is_speaking else 2
+            cv2.rectangle(annotated, (x, y), (x + w, y + h), color, thickness)
 
-            # Speaker label
+            # Speaker label text
+            label_text = f"{speaker_id} {'🎤' if is_speaking else ''}".strip()
+            (tw, th), _ = cv2.getTextSize(label_text, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)
+            
+            # Label background 
+            cv2.rectangle(annotated, (x, max(0, y - th - 8)), (x + tw + 6, max(0, y)), color, -1)
+            
+            # Label foreground text
             cv2.putText(
                 annotated,
-                speaker_id,
-                (x, y - 10),
+                label_text,
+                (x + 3, max(th, y - 4)),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
-                color,
-                2,
+                0.45,
+                (255, 255, 255),
+                1,
                 cv2.LINE_AA,
             )
 
@@ -279,3 +293,30 @@ class FaceTracker:
             pitch=float(angles[0] * 360),
             roll=float(angles[2] * 360),
         )
+    def _compute_mouth_open_ratio(
+        self,
+        landmarks: list,  # normalized MediaPipe face landmarks for one face
+        image_height: int,
+        image_width: int,
+    ) -> float:
+        """
+        Returns mouth-open ratio: vertical lip gap / face height.
+        Uses landmark indices:
+          - 13 = upper inner lip center
+          - 14 = lower inner lip center
+          - 10 = forehead top
+          - 152 = chin bottom
+        Returns float in range [0.0, 1.0].
+        Threshold used elsewhere: > 0.04 = mouth open (speaking).
+        """
+        upper_lip = landmarks[13]
+        lower_lip = landmarks[14]
+        forehead   = landmarks[10]
+        chin       = landmarks[152]
+
+        lip_gap   = abs(lower_lip.y - upper_lip.y) * image_height
+        face_height = abs(chin.y - forehead.y) * image_height
+
+        if face_height < 1:
+            return 0.0
+        return lip_gap / face_height

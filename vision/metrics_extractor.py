@@ -134,6 +134,43 @@ class VisionMetricsExtractor:
         with self._lock:
             return dict(self._metrics)
 
+    def rename_speaker(self, old_id: str, new_id: str) -> None:
+        """Transfer all metrics and history from old_id to new_id.
+        
+        Useful when a 'Face_0' is confirmed as 'Speaker_A'.
+        """
+        with self._lock:
+            if old_id not in self._metrics or old_id == new_id:
+                return
+            
+            # If new_id already exists, merge them (simple summations)
+            if new_id in self._metrics:
+                m_old = self._metrics.pop(old_id)
+                m_new = self._metrics[new_id]
+                m_new.frames_analyzed += m_old.frames_analyzed
+                m_new.face_detected_frames += m_old.face_detected_frames
+                m_new.eye_contact_frames += m_old.eye_contact_frames
+                m_new.smile_frames += m_old.smile_frames
+                m_new.attention_frames += m_old.attention_frames
+                m_new.nod_count += m_old.nod_count
+                # History lists are harder to merge perfectly, we'll just keep the new ones
+                # or extend them if they fit.
+                m_new.yaw_history = (m_old.yaw_history + m_new.yaw_history)[-300:]
+                m_new.pitch_history = (m_old.pitch_history + m_new.pitch_history)[-300:]
+            else:
+                self._metrics[new_id] = self._metrics.pop(old_id)
+                self._metrics[new_id].speaker_id = new_id
+            
+            # Also transfer pitch history for nod detection
+            if old_id in self._pitch_histories:
+                self._pitch_histories[new_id].extend(self._pitch_histories.pop(old_id))
+            
+            if old_id in self._last_nod_time:
+                self._last_nod_time[new_id] = max(
+                    self._last_nod_time.get(new_id, 0.0),
+                    self._last_nod_time.pop(old_id)
+                )
+
     # ── Internal ─────────────────────────────────────────────────────────
 
     def _detect_nod(

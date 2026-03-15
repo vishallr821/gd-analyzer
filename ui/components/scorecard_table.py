@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from models.schemas import ScorecardBatch
+from models.schemas import ScorecardBatch, SpeakerStats
 
 
 def _score_to_gradient(score: float) -> str:
@@ -50,6 +50,7 @@ def _style_overall_column(df: pd.DataFrame) -> pd.io.formats.style.Styler:
 def render_scorecard(
     scorecard: ScorecardBatch | None,
     colors: dict[str, str],
+    speaker_stats: dict[str, SpeakerStats] = {},
 ) -> None:
     """Render the LLM evaluation scorecard.
 
@@ -72,8 +73,16 @@ def render_scorecard(
     rows: list[dict] = []
     for spk in scorecard.speakers:
         tag_str = ", ".join(t.value for t in spk.behavioral_tags) or "—"
+        
+        # Use label from stats if available (e.g. Face_0), fallback to evaluate's display_name
+        name = spk.display_name
+        if spk.speaker_id in speaker_stats:
+            stat = speaker_stats[spk.speaker_id]
+            if getattr(stat, "label", None):
+                name = stat.label
+
         rows.append({
-            "Speaker": spk.display_name,
+            "Speaker": name,
             "Clarity": round(spk.scores.communication_clarity, 1),
             "Logic": round(spk.scores.logical_reasoning, 1),
             "Collab.": round(spk.scores.leadership_collaboration, 1),
@@ -93,10 +102,18 @@ def render_scorecard(
     # -- Per-speaker feedback expanders ------------------------------------
     for spk in scorecard.speakers:
         color = colors.get(spk.speaker_id, "#888")
-        with st.expander(f"🗣️ {spk.display_name} — Feedback"):
+        
+        # Use label here too
+        name = spk.display_name
+        if spk.speaker_id in speaker_stats:
+            stat = speaker_stats[spk.speaker_id]
+            if getattr(stat, "label", None):
+                name = stat.label
+
+        with st.expander(f"🗣️ {name} — Feedback"):
             st.markdown(
                 f'<span style="color:{color}; font-weight:700;">'
-                f"{spk.display_name}</span>",
+                f"{name}</span>",
                 unsafe_allow_html=True,
             )
             st.write(spk.feedback)
